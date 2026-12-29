@@ -66,7 +66,7 @@ test('an agent writes a page, the person comments on the canvas, the agent hears
   const { text } = await waiting;
   assert.match(
     text,
-    /^1\. NEW screens\/cart at 12,30, "Cart" \(h1\)\n {3}person: Larger\n {6}2\./m,
+    /^1\. NEW screens\/cart at 12,30, "Cart", element "h1"\n {3}person: Larger\n {6}2\./m,
   );
 
   await call('reply', { comment: 1, text: 'It is 40 px now.', done: true });

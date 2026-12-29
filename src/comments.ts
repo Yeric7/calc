@@ -1,8 +1,8 @@
 /** design/comments.json: what the person said about the pages, and what was answered. */
 import { join } from 'node:path';
-import { readPlain, versionOf, withLock, writeOwn } from './files.ts';
+import { infoOf, readPlain, versionOf, withLock, writeOwn } from './files.ts';
 import { COMMENTS, ownDir } from './folder.ts';
-import { oneLine, Refusal } from './refusal.ts';
+import { oneLine, Refusal, seen } from './refusal.ts';
 
 export type Reply = { by: string; text: string; at: string };
 export type Comment = {
@@ -28,17 +28,18 @@ export const PERSON = 'person';
 const MAX_TEXT = 4000;
 const MAX_COMMENTS = 2000;
 const MAX_REPLIES = 200;
+const MAX_N = 999_999_999;
 
 export const EMPTY = `${JSON.stringify({ calque: 1, comments: [] }, null, 2)}\n`;
 
 /** Words as somebody wrote them: their lines stay, anything that does not show goes. */
-function words(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .replace(/\r\n?/g, '\n')
-    .replace(/[^\n\P{Cc}]/gu, ' ')
-    .trim()
-    .slice(0, MAX_TEXT);
+const words = (value: unknown): string =>
+  typeof value === 'string' ? seen(value.replace(/\r\n?/g, '\n')).trim() : '';
+/** Said here and now: refused when it is too long, never cut. */
+function notTooLong(text: unknown): void {
+  if (words(text).length > MAX_TEXT) {
+    throw new Refusal(`too long: ${MAX_TEXT} characters at most`, 413);
+  }
 }
 const place = (v: unknown) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.round(v), 0), 100_000) : 0;
@@ -52,7 +53,8 @@ function parseReply(v: unknown): Reply | null {
 function parseComment(v: unknown): Comment | null {
   const c = Object(v) as Record<string, unknown>;
   const [text, on] = [words(c.text), oneLine(c.on, 400)];
-  if (!Number.isInteger(c.n) || Number(c.n) < 1 || !text || !on) return null;
+  const isNumber = Number.isInteger(c.n) && Number(c.n) >= 1 && Number(c.n) <= MAX_N;
+  if (!isNumber || !text || !on) return null;
   const [selector, excerpt] = [oneLine(c.selector, 200), oneLine(c.excerpt, 100)];
   return {
     n: Number(c.n),
@@ -69,7 +71,8 @@ function parseComment(v: unknown): Comment | null {
   };
 }
 
-async function load(design: string): Promise<{ all: Comment[]; version: string }> {
+/** `odd`: what is in the list and is no comment. It is not shown, and not thrown away either. */
+async function load(design: string): Promise<{ all: Comment[]; odd: unknown[]; version: string }> {
   const data = await readPlain(join(design, COMMENTS));
   let list: unknown;
   try {
@@ -79,24 +82,30 @@ async function load(design: string): Promise<{ all: Comment[]; version: string }
   }
   // Written over it would be lost: somebody has to look at it.
   if (!Array.isArray(list)) throw new Refusal(`design/${COMMENTS} cannot be read: repair it`, 409);
-  const all = list.map(parseComment).filter((c) => c !== null);
-  return { all, version: versionOf(data) };
+  const all: Comment[] = [];
+  const odd: unknown[] = [];
+  for (const v of list) {
+    const c = parseComment(v);
+    if (c) all.push(c);
+    else odd.push(v);
+  }
+  return { all, odd, version: versionOf(data) };
 }
 
 export const readComments = async (design: string): Promise<Comment[]> => (await load(design)).all;
 
 /** Change the list. Several processes may: the canvas, and an agent's own. */
 async function change<T>(design: string, edit: (all: Comment[]) => T): Promise<T> {
+  const file = join(design, COMMENTS);
   return withLock(await ownDir(design), async () => {
     for (;;) {
-      const { all, version } = await load(design);
+      const { all, odd, version } = await load(design);
       const out = edit(all);
       // Somebody else, git for one, may write this file without asking for the lock.
       if ((await load(design)).version !== version) continue;
-      await writeOwn(
-        join(design, COMMENTS),
-        `${JSON.stringify({ calque: 1, comments: all }, null, 2)}\n`,
-      );
+      const text = `${JSON.stringify({ calque: 1, comments: [...all, ...odd] }, null, 2)}\n`;
+      // Who may read it is not Calque's to change.
+      await writeOwn(file, text, ((await infoOf(file))?.mode ?? 0o644) & 0o777);
       return out;
     }
   });
@@ -108,11 +117,20 @@ function numbered(all: Comment[], n: number): Comment {
   return found;
 }
 
+/** The number after the highest; when there is none, the first that is free. */
+function nextNumber(all: Comment[]): number {
+  const taken = new Set(all.map((c) => c.n));
+  let n = Math.max(0, ...taken) + 1;
+  if (n > MAX_N) for (n = 1; taken.has(n); ) n++;
+  return n;
+}
+
 /** The person says something about a place on a page or drawing. */
-export function addComment(design: string, said: Record<string, unknown>): Promise<Comment> {
+export async function addComment(design: string, said: Record<string, unknown>): Promise<Comment> {
+  notTooLong(said.text);
   return change(design, (all) => {
     if (all.length >= MAX_COMMENTS) throw new Refusal('too many comments: delete some first', 409);
-    const n = Math.max(0, ...all.map((c) => c.n)) + 1;
+    const n = nextNumber(all);
     const { on, x, y, selector, excerpt, text } = said;
     const at = new Date().toISOString();
     const comment = parseComment({ n, on, x, y, selector, excerpt, text, at });
@@ -129,6 +147,7 @@ export async function answer(
   by: string,
   { text, done }: { text?: unknown; done?: unknown },
 ): Promise<Comment> {
+  notTooLong(text);
   const reply = parseReply({ by, text, at: new Date().toISOString() });
   const isDone = typeof done === 'boolean' ? done : undefined;
   if (!reply && isDone === undefined) throw new Refusal('say something, or that it is done');
