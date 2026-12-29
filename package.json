@@ -1,0 +1,32 @@
+{
+  "name": "calque",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A blank canvas for a person and their coding agents.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "calque": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "lint": "biome check --error-on-warnings .",
+    "types": "tsc -p tsconfig.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:browser": "node --test \"test/browser/*.test.ts\"",
+    "check": "npm run lint && npm run types && npm run build && npm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "parse5": "8.1.1",
+    "playwright-core": "1.66.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}
