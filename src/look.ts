@@ -34,12 +34,14 @@ export async function look(
 
 function shoot(shot: Shot, signal?: AbortSignal): Promise<Buffer> {
   return new Promise((done, no) => {
-    const child = spawn(process.execPath, [SHOOT, JSON.stringify(shot)], {
-      stdio: ['ignore', 'pipe', 'pipe'],
+    const child = spawn(process.execPath, [SHOOT], {
+      stdio: ['pipe', 'pipe', 'pipe'],
       // Its browser holds on to a pipe of its own, and ends when that closes.
       signal: AbortSignal.any([AbortSignal.timeout(SHOT_MS), ...(signal ? [signal] : [])]),
       killSignal: 'SIGKILL',
     });
+    // Not as an argument: those can be seen by everybody on this machine.
+    child.stdin.on('error', () => undefined).end(JSON.stringify(shot));
     const png: Buffer[] = [];
     let size = 0;
     let said = '';

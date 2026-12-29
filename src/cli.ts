@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { agentName } from './agentname.ts';
 import { findDesign } from './folder.ts';
 import { isTrusted } from './home.ts';
-import { init, writeCommand } from './init.ts';
+import { init } from './init.ts';
 import { runMcp } from './mcp.ts';
 import { Refusal } from './refusal.ts';
 import { runCanvas, start, stop } from './running.ts';
@@ -59,18 +59,19 @@ const design = () => {
 const COMMANDS: Record<string, () => Promise<void>> = {
   help: async () => print(USAGE),
   init: async () => {
-    const { design, made, kept } = await init(words[0] ?? flags.dir ?? '.');
+    const { design, made, kept, foreign } = await init(words[0] ?? flags.dir ?? '.');
     print(`The canvas is ready: ${design}`);
     if (made.length) print(`Made: ${made.join(', ')}`);
     if (kept.length) print(`Left as it was: ${kept.join(', ')}`);
+    if (foreign.length) {
+      print(`Look at these before an agent follows them, they are not this Calque's own words:`);
+      print(foreign.map((path) => `  ${path}`).join('\n'));
+    }
     if (!(await isTrusted(design))) print(HELD);
     print('Now ask your agent for a page, and run `design/.calque/calque open`.');
   },
   open: async () => {
-    const at = await design();
-    // A clone brings none along.
-    await writeCommand(at);
-    const address = await start(at);
+    const address = await start(await design());
     print(address);
     const [opener, ...before] = { darwin: ['open'], win32: ['explorer'] }[
       process.platform as string
@@ -120,7 +121,11 @@ async function runTool(tool: Tool): Promise<void> {
     // The file alone goes to stdout, as it is: it may go on into another one.
     const [version, file] = said.map((c) => (c.type === 'text' ? c.text : ''));
     console.error(version);
-    process.stdout.write(file ?? '');
+    // In a terminal, a file could give it orders. Anywhere else it goes on as it is.
+    const orders = /[^\n\t\P{Cc}]/gu;
+    process.stdout.write(
+      process.stdout.isTTY ? (file ?? '').replace(orders, '\uFFFD') : (file ?? ''),
+    );
     return;
   }
   for (const c of said) if (c.type === 'text') print(c.text);

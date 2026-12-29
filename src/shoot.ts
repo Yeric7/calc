@@ -1,15 +1,16 @@
 /**
  * One picture of one page, in a process of its own (look.ts starts it): whatever the page does to
- * the browser, or to the one that drives it, ends here. Reads what to do from the command line,
+ * the browser, or to the one that drives it, ends here. Reads what to do from stdin,
  * writes a PNG to stdout.
  */
+import { text } from 'node:stream/consumers';
 import { chromium } from 'playwright-core';
 import { openGate } from './gate.ts';
 
 export type Shot = { url: string; w: number; h: number; isFull: boolean };
 
 const FONTS = ['fonts.googleapis.com:443', 'fonts.gstatic.com:443'];
-const { url, w, h, isFull } = JSON.parse(process.argv[2] ?? '{}') as Shot;
+const { url, w, h, isFull } = JSON.parse(await text(process.stdin)) as Shot;
 
 const gate = await openGate([new URL(url).host, ...FONTS]);
 const browser = await chromium.launch({

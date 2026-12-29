@@ -17,7 +17,13 @@ const POINTER = `## Design
 \`design/\` is a canvas: pages and drawings put there appear on it. Before you work in it, read \`.agents/skills/calque/SKILL.md\`.
 `;
 
-export type Made = { design: string; made: string[]; kept: string[] };
+export type Made = {
+  design: string;
+  made: string[];
+  kept: string[];
+  /** Pages for agents that were there and say something else than Calque's own. */
+  foreign: string[];
+};
 
 /** Whatever is there already stays as it is. */
 export async function init(folder: string): Promise<Made> {
@@ -25,7 +31,7 @@ export async function init(folder: string): Promise<Made> {
   await mkdir(root, { recursive: true });
   const project = await realpath(basename(root) === 'design' ? dirname(root) : root);
   const design = join(project, 'design');
-  const out: Made = { design, made: [], kept: [] };
+  const out: Made = { design, made: [], kept: [], foreign: [] };
 
   // Nothing there yet: whatever comes into it is made here, so its pages may run scripts.
   const isNew = await isEmpty(design);
@@ -39,7 +45,11 @@ export async function init(folder: string): Promise<Made> {
   if (isNew) await trust(design).catch(() => undefined);
 
   const skill = await readFile(SKILL, 'utf8');
-  for (const home of SKILL_HOMES) await put(out, project, join(project, home, 'SKILL.md'), skill);
+  for (const home of SKILL_HOMES) {
+    const page = join(project, home, 'SKILL.md');
+    await put(out, project, page, skill);
+    if ((await readIfAny(page))?.toString('utf8') !== skill) out.foreign.push(`${home}/SKILL.md`);
+  }
   await point(out, project, 'AGENTS.md');
   // Claude Code finds the page by itself. A CLAUDE.md that is there says it as well.
   if (await infoOf(join(project, 'CLAUDE.md'))) await point(out, project, 'CLAUDE.md');
@@ -81,9 +91,12 @@ async function point(out: Made, project: string, name: string): Promise<void> {
   const path = join(project, name);
   if ((await infoOf(path))?.isSymbolicLink()) return void out.kept.push(`${name} (a link)`);
   const now = await readIfAny(path);
-  const text = now?.toString('utf8') ?? '';
-  if (text.includes('skills/calque/SKILL.md')) return void out.kept.push(name);
-  const next = Buffer.from(text.trim() ? `${text.trimEnd()}\n\n${POINTER}` : POINTER);
+  if (now?.includes('skills/calque/SKILL.md')) return void out.kept.push(name);
+  // UTF-16, for one: lines added to it would be noise.
+  if (now?.includes(0)) return void out.kept.push(`${name} (not plain text)`);
+  // Added to its bytes: it may be in any encoding.
+  const between = now?.length ? (now.at(-1) === 0x0a ? '\n' : '\n\n') : '';
+  const next = Buffer.concat([now ?? Buffer.alloc(0), Buffer.from(between + POINTER)]);
   if (!(await swap(path, next, now && versionOf(now)))) {
     throw new Refusal(`${name} was changed just now: run init again`, 409);
   }

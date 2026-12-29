@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withLock } from './files.ts';
 import { dropRunning, makeHome, type Running, readRunning, writeRunning } from './home.ts';
+import { writeCommand } from './init.ts';
 import { Refusal } from './refusal.ts';
 import { startCanvas } from './server.ts';
 
@@ -42,6 +43,8 @@ export async function addressIfRunning(design: string): Promise<string | null> {
 /** The canvas's address; it is started when it does not run. */
 export async function start(design: string): Promise<string> {
   const home = await makeHome(design);
+  // A clone brings none along, or somebody else's.
+  await writeCommand(design);
   return withLock(home, async () => {
     const now = await findRunning(design);
     if (now) return addressOf(now);
@@ -58,6 +61,8 @@ export async function start(design: string): Promise<string> {
       if (found) return addressOf(found);
       await new Promise((r) => setTimeout(r, 80));
     }
+    // Nobody would know of it.
+    child.kill('SIGKILL');
     const said = (await readFile(logFile, 'utf8')).trim().split('\n').slice(-3).join('\n');
     throw new Refusal(`the canvas did not start. ${said}`, 500);
   });

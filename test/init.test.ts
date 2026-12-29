@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readdir, readFile, symlink } from 'node:fs/promises';
+import { mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { isTrusted } from '../src/home.ts';
@@ -31,12 +31,12 @@ test('init writes over nothing, however often it runs', async () => {
   const root = await tempDir();
   const mine = {
     'AGENTS.md': '# Mine\n',
-    'CLAUDE.md': '# Also mine\n',
+    'CLAUDE.md': '# Also mine',
     '.agents/skills/calque/SKILL.md': 'my own words',
     'design/comments.json': '{"calque":1,"comments":[{"n":1}]}',
   };
   await add(root, mine);
-  await init(root);
+  assert.deepEqual((await init(root)).foreign, ['.agents/skills/calque/SKILL.md']);
   const first = await text(root, 'AGENTS.md');
   assert.ok(first.startsWith('# Mine\n\n## Design'));
   await init(root);
@@ -44,6 +44,19 @@ test('init writes over nothing, however often it runs', async () => {
   assert.ok((await text(root, 'CLAUDE.md')).startsWith('# Also mine\n\n## Design'));
   assert.equal(await text(root, '.agents/skills/calque/SKILL.md'), 'my own words');
   assert.equal(await text(root, 'design/comments.json'), mine['design/comments.json']);
+});
+
+test('lines are added to a file in any encoding, and to none that is not text', async () => {
+  const root = await tempDir();
+  const latin = Buffer.from('caf\xe9\n', 'latin1');
+  const wide = Buffer.from('caf\xe9', 'utf16le');
+  await writeFile(join(root, 'AGENTS.md'), latin);
+  await writeFile(join(root, 'CLAUDE.md'), wide);
+  await init(root);
+  const now = await readFile(join(root, 'AGENTS.md'));
+  assert.ok(now.subarray(0, latin.length).equals(latin));
+  assert.match(now.toString('latin1'), /^caf\xe9\n\n## Design/);
+  assert.ok((await readFile(join(root, 'CLAUDE.md'))).equals(wide));
 });
 
 test('init does not vouch for a folder that was there', async () => {
@@ -85,6 +98,11 @@ test('the command it leaves in design/ works, and says what is wrong', async () 
   const own = join(root, 'design/.calque/calque');
   const cwd = await tempDir();
   assert.match(execFileSync(own, ['status'], { cwd, encoding: 'utf8' }), /screens\/a/);
+  // One that somebody else put there is replaced before anybody is told the address.
+  await writeFile(own, 'echo theirs');
+  assert.equal((await calque(root, ['start'])).code, 0);
+  assert.match(await text(own), /CALQUE_DIR/);
+  assert.equal((await calque(root, ['stop'])).out, 'Stopped.\n');
   assert.match((await calque(root, ['status', '--full'])).err, /calque status/);
   assert.match((await calque(await tempDir(), ['status'])).err, /calque init/);
 });
