@@ -3,7 +3,7 @@ import type { Stats } from 'node:fs';
 import { mkdir, readdir, realpath } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { infoOf, readIfAny, readPlain, swap, versionOf, withLock, writeNew } from './files.ts';
-import { oneLine, Refusal } from './refusal.ts';
+import { oneLine, pathText, Refusal } from './refusal.ts';
 
 export const COMMENTS = 'comments.json';
 /** The folders of design/ that pages load from and agents work in. Nothing else is given out. */
@@ -207,7 +207,7 @@ export function thingNamed(things: readonly Thing[], name: string): Thing {
   const paths = [bare, `screens/${bare}`, `drawings/${bare}`, `drawings/${bare}.svg`];
   const found = things.find((t) => paths.includes(t.path));
   if (found) return found;
-  const there = things.map((t) => t.path).join(', ') || 'nothing yet';
+  const there = things.map((t) => pathText(t.path)).join(', ') || 'nothing yet';
   throw new Refusal(`no "${oneLine(name, 80)}" on the canvas. There is: ${there}`, 404);
 }
 

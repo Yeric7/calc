@@ -12,7 +12,7 @@ import {
 } from './folder.ts';
 import { isTrusted } from './home.ts';
 import { look } from './look.ts';
-import { Refusal } from './refusal.ts';
+import { pathText, quoted, Refusal } from './refusal.ts';
 import { addressIfRunning, start } from './running.ts';
 
 export type Content =
@@ -60,15 +60,11 @@ function count(args: Args, name: string, max: number): number {
   throw new Refusal(`${name} takes a number`);
 }
 
-/** Words out of the folder: a quote in them does not end the quotes. */
-const quoted = (text: string) => JSON.stringify(text);
-
 function commentLines(c: Comment, isNew: boolean): string[] {
   const words = c.excerpt ? `, ${quoted(c.excerpt)}` : '';
   const where = c.selector ? `, element ${quoted(c.selector)}` : '';
-  const on = /^[\w./@+-]+$/.test(c.on) ? c.on : quoted(c.on);
   return [
-    `${c.n}. ${isNew ? 'NEW ' : ''}${on} at ${c.x},${c.y}${words}${where}`,
+    `${c.n}. ${isNew ? 'NEW ' : ''}${pathText(c.on)} at ${c.x},${c.y}${words}${where}`,
     ...indent(PERSON_SAID, c.text),
     ...c.replies.flatMap((r) => indent(r.by, r.text)),
   ];
@@ -96,7 +92,7 @@ export const TOOLS: Tool[] = [
         ...((await isTrusted(design)) ? [] : [HELD]),
         `Open comments: ${open.length}, not given to an agent yet: ${open.filter((c) => !c.heard).length}`,
         ...(things.length
-          ? things.map((t) => `${t.path}  ${t.w}x${t.h}  ${quoted(t.title)}`)
+          ? things.map((t) => `${pathText(t.path)}  ${t.w}x${t.h}  ${quoted(t.title)}`)
           : [NOTHING]),
       );
     },
@@ -226,7 +222,7 @@ async function runLook(ctx: Context, args: Args): Promise<Content[]> {
   const out: Content[] = [];
   for (const { thing, size } of all) {
     const png = await look(ctx.design, thing, size, args.full === true, ctx.signal);
-    const label = `${thing.path} at ${size.w}x${size.h}`;
+    const label = `${pathText(thing.path)} at ${size.w}x${size.h}`;
     if (ctx.hasImages) {
       out.push(...say(label), {
         type: 'image',
