@@ -127,11 +127,15 @@ export async function writeCommand(design: string): Promise<void> {
   }
 }
 
+/** A word as a shell takes it, in quotes when it needs them. */
+export const shellWord = (word: string): string =>
+  /^[\w./@+-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+
 function commandText(): string {
-  const quoted = [process.execPath, CLI].map((s) => `'${s.replaceAll("'", `'\\''`)}'`).join(' ');
+  const command = [process.execPath, CLI].map(shellWord).join(' ');
   // It is about the project it lies in, wherever it is called from.
   const here = 'CALQUE_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)';
-  return `#!/bin/sh\n${here} exec ${quoted} "$@"\n`;
+  return `#!/bin/sh\n${here} exec ${command} "$@"\n`;
 }
 
 /** Put Calque's own command where another one lies, which may have come with a clone. */

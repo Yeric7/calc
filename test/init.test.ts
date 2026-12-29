@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmod, cp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { isTrusted } from '../src/home.ts';
@@ -192,6 +192,25 @@ test('a planted command that stays is never passed over', async () => {
   await add(round, { '.calque/calque': 'theirs' });
   await symlink('.', join(round, 'design'));
   await assert.rejects(init(round), /run nothing in it/);
+});
+
+test('the command in a copy under another name does not act on the project one is in', async () => {
+  const root = await tempDir();
+  const { design } = await init(root);
+  await cp(design, join(root, 'design-v1'), { recursive: true });
+  const other = await tempDir();
+  await init(other);
+  const own = join(root, 'design-v1/.calque/calque');
+  const said = spawnSync(own, ['status'], { cwd: other, encoding: 'utf8' });
+  assert.equal(said.status, 1);
+  assert.match(said.stderr, /design-v1 is no canvas/);
+});
+
+test('the command that init names can be pasted, whatever the path', async () => {
+  const cwd = await tempDir();
+  const { out } = await calque(cwd, ['init', "it's my project"]);
+  const command = /run `(.*) open`/.exec(out)?.[1] ?? '';
+  assert.match(execFileSync('sh', ['-c', `${command} status`], { cwd, encoding: 'utf8' }), /Open/);
 });
 
 test('many commands at once replace a linked one, and none complains', async () => {

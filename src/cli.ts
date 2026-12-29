@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { agentName } from './agentname.ts';
 import { designAt, findDesign } from './folder.ts';
 import { isTrusted } from './home.ts';
-import { init, replaceForeignCommand } from './init.ts';
+import { init, replaceForeignCommand, shellWord } from './init.ts';
 import { runMcp } from './mcp.ts';
 import { Refusal } from './refusal.ts';
 import { runCanvas, start, stop } from './running.ts';
@@ -52,10 +52,12 @@ const print = (text: string): void => {
 };
 /** The project that was named, or the one the command in design/.calque lies in, or this one. */
 const design = async () => {
-  const { CALQUE_DIR: own } = process.env;
-  const found =
-    (flags.dir === undefined && own && (await designAt(own))) ||
-    (await findDesign(resolve(flags.dir ?? '.'), flags.dir !== undefined));
+  const own = flags.dir === undefined ? process.env.CALQUE_DIR : undefined;
+  const found = own
+    ? await designAt(own)
+    : await findDesign(resolve(flags.dir ?? '.'), flags.dir !== undefined);
+  // A copy under another name: never the project one happens to be in.
+  if (!found) throw new Refusal(`${own} is no canvas: its folder has to be called design`, 404);
   await replaceForeignCommand(found);
   return found;
 };
@@ -72,7 +74,7 @@ const COMMANDS: Record<string, () => Promise<void>> = {
       print(foreign.map((path) => `  ${path}`).join('\n'));
     }
     if (!(await isTrusted(design))) print(HELD);
-    const command = relative('.', join(design, '.calque', 'calque'));
+    const command = shellWord(relative('.', join(design, '.calque', 'calque')));
     print(`Now ask your agent for a page, and run \`${command} open\`.`);
   },
   open: async () => {
