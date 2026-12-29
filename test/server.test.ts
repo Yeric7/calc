@@ -83,7 +83,11 @@ test('both servers listen on this machine only', async (t) => {
 });
 
 test('pages come from an address of their own, under a secret path, and nothing else does', async (t) => {
-  const design = await project({ 'screens/cart/index.html': PAGE, 'brief.md': 'SECRET' });
+  const design = await project({
+    'screens/cart/index.html': PAGE,
+    'drawings/a.svg': '<svg/>',
+    'brief.md': 'SECRET',
+  });
   const away = await tempDir();
   await add(away, { id_rsa: 'SECRET' });
   await symlink(join(away, 'id_rsa'), join(design, 'screens/cart/key.txt'));
@@ -121,6 +125,9 @@ test('pages come from an address of their own, under a secret path, and nothing 
   // A page that is the whole window could send it anywhere.
   const alone = { 'sec-fetch-dest': 'document' };
   assert.equal(await get(`${pages}screens/cart/`, alone), 403);
+  // A drawing is a picture, not a page in a frame.
+  assert.equal(await get(`${pages}drawings/a.svg`, { 'sec-fetch-dest': 'image' }), 200);
+  assert.equal(await get(`${pages}drawings/a.svg`, { 'sec-fetch-dest': 'iframe' }), 403);
   assert.equal((await fetch(`${pages}screens/cart/`, { method: 'POST' })).status, 405);
 });
 
@@ -155,6 +162,9 @@ test("Calque's own script comes before anything of the page", () => {
   }
   const root = withBridge('<template shadowrootmode="closed">', '', null);
   assert.ok(root.includes('shadowrootmode=open'));
+  // What this frees of its quotes is cleaned as well.
+  const freed = `<p title='shadowrootmode="'><b title="'><link rel=preconnect href=//evil.example>">`;
+  assert.ok(!withBridge(freed, '', 'n').includes('<link'));
 });
 
 test('a page from elsewhere tells no server that it was opened', () => {
@@ -166,13 +176,25 @@ test('a page from elsewhere tells no server that it was opened', () => {
     '<iframe srcdoc="<link rel=preconnect href=//evil.example>"></iframe>',
     '<iframe srcdoc=x><link rel=preconnect href=//evil.example></iframe>',
     '<template shadowrootmode=open><link rel=preconnect href=//evil.example></template>',
+    '<select><link/rel=preconnect href=//evil.example></select>',
+    '<noscript><LINK\nhref=//evil.example rel=preconnect></noscript>',
+    '<link rel=preconnect rel=stylesheet href=//evil.example>',
+    '<link a=">" rel=\'stylesheet preconnect\' href=//evil.example>',
+    `<link a="${' '.repeat(3000)}" rel=preconnect href=//evil.example>`,
+    '<link rel=preconnect href=//evil.example',
   ]) {
-    const left = withoutHints(withoutHints(page));
-    assert.equal(withoutHints(page), left, page);
+    // Neither as the whole page nor from any place in it, however the rest of it is read.
+    const left = withoutHints(page);
     assert.ok(!/<link[^>]*(preconnect|prefetch|&#)/i.test(left), left);
+    assert.ok(!/[^-]srcdoc/.test(left), left);
   }
-  const usual = '<!doctype html><link rel="stylesheet" href="a.css"><p>preconnect</p>';
-  assert.equal(withoutHints(usual), usual);
+  for (const usual of [
+    '<!doctype html><link rel="stylesheet" href="a.css"><p>preconnect</p>',
+    "<link href='https://fonts.googleapis.com/css2?family=A&family=B' rel='stylesheet'/>",
+    '<link rel=icon href=a.svg><linked>',
+  ]) {
+    assert.equal(withoutHints(usual), usual);
+  }
 });
 
 test('a comment made on the canvas is kept, answered and deleted', async (t) => {

@@ -15,19 +15,28 @@ before(async () => {
 });
 after(() => browser.close());
 
-/** Somebody else's server: it notes whoever comes. */
+/** Somebody else's server: it notes whoever comes, also who only connects. */
 export async function outside(t: TestContext) {
   const seen: string[] = [];
   const server = createServer((req, res) => {
     seen.push(req.url ?? '');
     res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }).end('hello');
   });
+  server.on('connection', () => seen.push('connection'));
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   t.after(() => {
     server.close();
     server.closeAllConnections();
   });
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen };
+}
+
+/** What a page alone does in this browser, without Calque. */
+export async function alone(html: string): Promise<void> {
+  const page = await browser.newPage();
+  await page.setContent(html);
+  await rest(page, 1000);
+  await page.close();
 }
 
 export async function open(t: TestContext, design: string): Promise<{ page: Page; url: string }> {

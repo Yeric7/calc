@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { add, calque, foreign, project } from '../helpers.ts';
-import { open, outside, rest, wordsIn } from './helpers.ts';
+import { alone, open, outside, rest, wordsIn } from './helpers.ts';
 
 /** Everything a page's script could try, to reach somebody else or the canvas. */
 const attack = (evil: string, app: string) => `<!doctype html><title>x</title><body>
@@ -74,6 +74,38 @@ test('in a folder from elsewhere scripts wait for the person', async (t) => {
   await rest(page, 1500);
   assert.deepEqual(evil.seen, []);
   assert.equal(await page.locator('.frame').count(), 2);
+});
+
+test('a page with its scripts off does not even connect to anybody', async (t) => {
+  const evil = await outside(t);
+  const link = `<link rel="preconnect" href="${evil.url}">`;
+  // Chromium holds these back by itself without a window: only WebKit puts the test to the test.
+  if (process.env.BROWSER === 'webkit') {
+    await alone(link);
+    assert.notDeepEqual(evil.seen.splice(0), []);
+  }
+  const design = await foreign({
+    'screens/a/index.html': `<!doctype html>${link}<p>plain</p>`,
+    'screens/b/index.html': `<!doctype html><p>select</p><select>${link}</select>`,
+    'screens/c/index.html': `<!doctype html><p title='shadowrootmode="'>freed</p><b title="'>${link}">x</b>`,
+    'screens/d/index.html': '<!doctype html><p>framed</p><iframe sandbox src="../e/"></iframe>',
+    'screens/e/index.html': `<!doctype html><p>noscript</p><noscript>${link}</noscript>`,
+    'screens/f/index.html':
+      '<!doctype html><p>drawing</p><iframe src="../../drawings/a.svg"></iframe>',
+    'drawings/a.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
+      <link xmlns="http://www.w3.org/1999/xhtml" rel="preconnect" href="${evil.url}"/></svg>`,
+  });
+  const { page } = await open(t, design);
+  for (const [name, words] of Object.entries({
+    a: 'plain',
+    b: 'select',
+    d: 'framed',
+    f: 'drawing',
+  })) {
+    await wordsIn(page, `screens/${name}`).getByText(words).first().waitFor();
+  }
+  await rest(page, 1500);
+  assert.deepEqual(evil.seen, []);
 });
 
 test('when the person allows them, they run', async (t) => {

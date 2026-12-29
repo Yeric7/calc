@@ -5,7 +5,6 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { parse } from 'parse5';
 import { readPlain } from './files.ts';
 import { locate } from './folder.ts';
 import { end, type Listening, serve } from './http.ts';
@@ -59,6 +58,8 @@ const pagePolicy = (origin: string, nonce: string | null) =>
 const DRAWING_POLICY =
   "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
+const FRAMES = ['iframe', 'frame', 'object', 'embed'];
+
 const BRIDGE = new URL('../dist/canvas/bridge.js', import.meta.url);
 
 /** After the doctype, which must stay first. Only what every parser reads the same may precede it. */
@@ -66,9 +67,11 @@ const PAGE_START = /^\uFEFF?(?:\s|<!--(?!-?>)(?:(?!--)[\s\S])*-->)*<!doctype[^>]
 /** How a page's text says its shadow roots are closed: they stay open, so the bridge sees inside. */
 const OPEN_ROOT = /(\bshadowrootmode\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s>"']+)/gi;
 
-/** The page with Calque's own script as its very first. */
+/** The page with Calque's own script as its very first; with a nonce, the only one that runs. */
 export function withBridge(html: string, bridge: string, nonce: string | null): string {
-  const page = html.replace(OPEN_ROOT, '$1open');
+  const opened = html.replace(OPEN_ROOT, '$1open');
+  // Last: whatever was changed before may have made a tag of what was none.
+  const page = nonce ? withoutHints(opened) : opened;
   const at = PAGE_START.exec(page)?.[0].length ?? 0;
   const tag = `<script${nonce ? ` nonce="${nonce}"` : ''}>${bridge}</script>`;
   return page.slice(0, at) + tag + page.slice(at);
@@ -78,33 +81,40 @@ export function withBridge(html: string, bridge: string, nonce: string | null): 
 export const hasScript = (html: string): boolean =>
   /<script\b|<[^<>]+\son[a-z]+\s*=|javascript:/i.test(html);
 
-type Node = {
-  tagName?: string;
-  attrs?: { name: string; value: string }[];
-  childNodes?: Node[];
-  content?: Node;
-  sourceCodeLocation?: { startOffset: number; endOffset: number };
-};
+const LINK = /<link(?=[\t\n\f\r />])/gi;
+/** One attribute as a browser reads it: name, then the value in double, single or no quotes. */
+const ATTRIBUTE =
+  /[\t\n\f\r /]*([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >"'][^\t\n\f\r >]*)))?/y;
+const TAG_END = /[\t\n\f\r /]*>/y;
+const MAX_TAG = 2000;
+/** What a page needs links for. Not preconnect, and nothing written with a character reference. */
+const USEFUL = /^\s*(?:(?:stylesheet|alternate|icon|shortcut|apple-touch-icon)(?:\s+|$))+$/i;
+
+function isUseful(tag: string): boolean {
+  let rel: string | undefined;
+  for (let at = '<link'.length; ; at = ATTRIBUTE.lastIndex) {
+    TAG_END.lastIndex = at;
+    if (TAG_END.test(tag)) return rel !== undefined && USEFUL.test(rel);
+    ATTRIBUTE.lastIndex = at;
+    const [, name, ...values] = ATTRIBUTE.exec(tag) ?? [];
+    if (!name) return false;
+    // The first one counts.
+    if (name.toLowerCase() === 'rel') rel ??= values.find((v) => v !== undefined) ?? '';
+  }
+}
 
 /**
- * A page without its `<link rel=preconnect>` and `dns-prefetch`, and without pages written inside
- * it. Not every browser holds these back by policy, and they tell a server that the page was seen.
+ * A page without `<link rel=preconnect>` and the like, and without pages written inside it. Not
+ * every browser holds these back by policy, and they tell a server that the page was seen.
+ *
+ * It goes by the text alone: any place that could be such a tag is changed, also in a comment or
+ * between quotes. To ask a parser what is really one would mean that it reads every page exactly
+ * as every browser does. A meta tag may stand wherever a link may, and does nothing with a rel.
  */
 export function withoutHints(html: string): string {
-  const cuts: [from: number, to: number][] = [];
-  const visit = (node: Node) => {
-    const value = (name: string) => node.attrs?.find((a) => a.name === name)?.value;
-    const isHint = node.tagName === 'link' && /preconnect|dns-prefetch/i.test(value('rel') ?? '');
-    const isPage = node.tagName === 'iframe' && value('srcdoc') !== undefined;
-    const at = node.sourceCodeLocation;
-    if (at && (isHint || isPage)) cuts.push([at.startOffset, at.endOffset]);
-    for (const child of node.childNodes ?? []) visit(child);
-    if (node.content) visit(node.content);
-  };
-  visit(parse(html, { sourceCodeLocationInfo: true }) as Node);
-  cuts.sort(([a], [b]) => b - a);
-  // A comment in its place: what stood on both sides must not join into another tag.
-  return cuts.reduce((text, [from, to]) => `${text.slice(0, from)}<!---->${text.slice(to)}`, html);
+  return html
+    .replace(LINK, (tag, at: number) => (isUseful(html.slice(at, at + MAX_TAG)) ? tag : '<meta'))
+    .replace(/srcdoc(?=[\t\n\f\r ]*=)/gi, 'data-srcdoc');
 }
 
 export type PageServer = Listening & {
@@ -134,6 +144,10 @@ export async function servePages(
       return end(res, 403, 'This page is shown on the canvas. To see it alone, open its file.');
     }
     const file = await fileAt(design, rest);
+    // As a picture a drawing can do nothing. As a page in a frame its links would work.
+    if (file.type === SVG && FRAMES.includes(String(req.headers['sec-fetch-dest']))) {
+      return end(res, 403, 'A drawing is shown with <img>.');
+    }
     const { body, policy } = await dressed(file, server.origin);
     if (policy) res.setHeader('Content-Security-Policy', policy);
     res.writeHead(200, { 'Content-Type': file.type });
@@ -145,8 +159,7 @@ export async function servePages(
     if (type === SVG) return { body: data, policy: DRAWING_POLICY };
     if (type !== HTML) return { body: data };
     const nonce = (await mayRun()) ? null : randomBytes(16).toString('base64');
-    const html = data.toString('utf8');
-    const body = withBridge(nonce ? withoutHints(html) : html, bridge, nonce);
+    const body = withBridge(data.toString('utf8'), bridge, nonce);
     return { body, policy: pagePolicy(origin, nonce) };
   };
   return { ...server, base: `${server.origin}/${secret}/` };
