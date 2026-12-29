@@ -1,12 +1,12 @@
 /** `calque init`: an empty canvas in a project, a page for agents, and a pointer to it. */
-import { mkdir, readdir, readFile, realpath } from 'node:fs/promises';
+import { mkdir, readFile, realpath } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EMPTY } from './comments.ts';
-import { infoOf, readIfAny, swap, versionOf, writeNew, writeOwn } from './files.ts';
+import { infoOf, readIfAny, readPlain, swap, versionOf, writeNew, writeOwn } from './files.ts';
 import { COMMENTS, ownDir } from './folder.ts';
 import { trust } from './home.ts';
-import { codeOf, Refusal } from './refusal.ts';
+import { Refusal } from './refusal.ts';
 
 const SKILL = new URL('../skill/SKILL.md', import.meta.url);
 const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
@@ -28,19 +28,21 @@ export type Made = {
 /** Whatever is there already stays as it is. */
 export async function init(folder: string): Promise<Made> {
   const root = resolve(folder);
+  // Nothing there yet: whatever comes into it is made here, so its pages may run scripts. An empty
+  // folder does not count: it may wait for what git brings.
+  const isNew = !(await infoOf(basename(root) === 'design' ? root : join(root, 'design')));
   await mkdir(root, { recursive: true });
   const project = await realpath(basename(root) === 'design' ? dirname(root) : root);
   const design = join(project, 'design');
   const out: Made = { design, made: [], kept: [], foreign: [] };
 
-  // Nothing there yet: whatever comes into it is made here, so its pages may run scripts.
-  const isNew = await isEmpty(design);
   for (const dir of ['', 'screens', 'drawings', 'shared']) {
     await inside(project, join(design, dir));
     await mkdir(join(design, dir), { recursive: true });
   }
   await put(out, project, join(design, COMMENTS), EMPTY);
-  await ownDir(design);
+  // First of all: one that came with a clone must not be there when something below fails.
+  await writeCommand(design);
   // A shell may be closed off from the home folder: then the canvas asks the person.
   if (isNew) await trust(design).catch(() => undefined);
 
@@ -48,22 +50,14 @@ export async function init(folder: string): Promise<Made> {
   for (const home of SKILL_HOMES) {
     const page = join(project, home, 'SKILL.md');
     await put(out, project, page, skill);
-    if ((await readIfAny(page))?.toString('utf8') !== skill) out.foreign.push(`${home}/SKILL.md`);
+    // Some share one page by a link; `put` has seen that it stays in the project.
+    const said = await readPlain(await realpath(page)).catch(() => null);
+    if (said?.toString('utf8') !== skill) out.foreign.push(`${home}/SKILL.md`);
   }
   await point(out, project, 'AGENTS.md');
   // Claude Code finds the page by itself. A CLAUDE.md that is there says it as well.
   if (await infoOf(join(project, 'CLAUDE.md'))) await point(out, project, 'CLAUDE.md');
-  await writeCommand(design);
   return out;
-}
-
-async function isEmpty(dir: string): Promise<boolean> {
-  try {
-    return (await readdir(dir)).every((name) => name === '.DS_Store');
-  } catch (err) {
-    if (codeOf(err) === 'ENOENT') return true;
-    throw err;
-  }
 }
 
 /** Refuse a path with a link on the way that leads out of the project, or nowhere. */
@@ -107,7 +101,7 @@ async function point(out: Made, project: string, name: string): Promise<void> {
 export async function writeCommand(design: string): Promise<void> {
   const quoted = [process.execPath, CLI].map((s) => `'${s.replaceAll("'", `'\\''`)}'`).join(' ');
   // It is about the project it lies in, wherever it is called from.
-  const here = 'CALQUE_DIR=$(cd "$(dirname "$0")/.." && pwd -P)';
+  const here = 'CALQUE_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)';
   const text = `#!/bin/sh\n${here} exec ${quoted} "$@"\n`;
   await writeOwn(join(await ownDir(design), 'calque'), text, 0o755);
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { isTrusted } from '../src/home.ts';
@@ -63,6 +63,28 @@ test('init does not vouch for a folder that was there', async () => {
   const design = await foreign({ 'screens/a/index.html': '<script>1</script>' });
   await init(join(design, '..'));
   assert.equal(await isTrusted(design), false);
+  // An empty one may be waiting for what git brings.
+  const root = await tempDir();
+  await mkdir(join(root, 'design'));
+  assert.equal(await isTrusted((await init(root)).design), false);
+  assert.equal(await isTrusted((await init(join(await tempDir(), 'design'))).design), true);
+});
+
+test('a command that came with a clone is gone, whatever else stops init', async () => {
+  const design = await foreign({ '.calque/calque': 'theirs' });
+  const root = join(design, '..');
+  await symlink(await tempDir(), join(root, '.agents'));
+  await assert.rejects(init(root), /link/);
+  assert.match(await text(design, '.calque/calque'), /CALQUE_DIR/);
+});
+
+test('one page for agents may be shared by a link inside the project', async () => {
+  const root = await tempDir();
+  await init(root);
+  const page = join(root, '.claude/skills/calque/SKILL.md');
+  await rm(page);
+  await symlink('../../../.agents/skills/calque/SKILL.md', page);
+  assert.deepEqual((await init(root)).foreign, []);
 });
 
 test('init writes through no link that leads out of the project', async () => {
@@ -97,7 +119,8 @@ test('the command it leaves in design/ works, and says what is wrong', async () 
   // The command that lies in the project is about that project, called from anywhere.
   const own = join(root, 'design/.calque/calque');
   const cwd = await tempDir();
-  assert.match(execFileSync(own, ['status'], { cwd, encoding: 'utf8' }), /screens\/a/);
+  const env = { ...process.env, CDPATH: '.' };
+  assert.match(execFileSync(own, ['status'], { cwd, env, encoding: 'utf8' }), /screens\/a/);
   // One that somebody else put there is replaced before anybody is told the address.
   await writeFile(own, 'echo theirs');
   assert.equal((await calque(root, ['start'])).code, 0);
