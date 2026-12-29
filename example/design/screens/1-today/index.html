@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today at Skerry Bath</title>
+  <link rel="stylesheet" href="../../shared/base.css">
+  <style>
+    body { display: flex; flex-direction: column; min-height: 100vh; background: var(--water); }
+    header { display: flex; justify-content: space-between; padding: 22px 24px 0; }
+    header b { font-weight: 700; }
+    .now { padding: 52px 24px 0; }
+    .now strong { display: block; margin-left: -6px; font-size: 148px; font-weight: 700; line-height: 0.9; letter-spacing: -0.06em; }
+    .now p { margin-top: 12px; }
+    .tide { width: 100%; margin-top: 20px; }
+    main { flex: 1; padding: 4px 24px 32px; color: #fff; background: var(--deep); }
+    .low { padding-bottom: 22px; }
+    .low h2 { font-size: 22px; font-weight: 600; }
+    .low p { margin-top: 4px; color: #c7dcda; }
+    dl { border-top: 1px solid rgb(255 255 255 / 0.22); }
+    dl div { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid rgb(255 255 255 / 0.22); }
+    dt { color: #c7dcda; }
+    dd { font-weight: 600; }
+    .button { margin-top: 26px; }
+  </style>
+</head>
+<body>
+  <header><b>Skerry Bath</b><span>Open until 20:00</span></header>
+  <section class="now">
+    <h1><strong>11.4°</strong></h1>
+    <p>in the water, at ten past two</p>
+  </section>
+  <img class="tide" src="../../drawings/tide.svg" alt="The tide falls until 15:42 and is high again at 21:55">
+  <main>
+    <section class="low">
+      <h2>Low tide at 15:42</h2>
+      <p>The steps end above the water until five. Use the ladder at lane 5.</p>
+    </section>
+    <dl>
+      <div><dt>Lanes free now</dt><dd>3 of 5</dd></div>
+      <div><dt>Sauna</dt><dd>Free from 16:30</dd></div>
+      <div><dt>Wind</dt><dd>Light, from the west</dd></div>
+    </dl>
+    <a class="button" href="#lanes">Book a lane</a>
+  </main>
+</body>
+</html>

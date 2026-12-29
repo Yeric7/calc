@@ -1,0 +1,29 @@
+/* Skerry Bath: a sea bath that does not exist, made up for this example. */
+:root {
+  --deep: #0d2f35;
+  --water: #b9dcd8;
+  --shallow: #e4f1ee;
+  --buoy: #e8491d;
+  --rule: rgb(13 47 53 / 0.18);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--deep);
+  background: #fff;
+  font: 17px / 1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, p, dl, dd { margin: 0; }
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+.button {
+  display: block;
+  padding: 16px 24px;
+  border-radius: 999px;
+  color: #fff;
+  background: #c23a12;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.button:focus-visible, a:focus-visible { outline: 3px solid var(--deep); outline-offset: 3px; }

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720">
+  <title>The bath from above</title>
+  <rect id="sea" width="720" height="720" fill="#b9dcd8"/>
+  <g id="swell" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75">
+    <path d="M40 84q26-18 52 0t52 0 52 0M520 60q26-18 52 0t52 0 52 0M24 640q26-18 52 0t52 0M560 664q26-18 52 0t52 0M30 330q22-16 44 0t44 0"/>
+  </g>
+  <path id="rock" d="M150 148L262 92L430 84L560 128L640 236L664 398L610 560L520 640L330 664L196 624L128 500L108 300Z" fill="#0d2f35"/>
+  <path id="ledge" d="M176 170L270 118L428 110L542 148L612 246L636 396L586 544L506 614L334 636L216 602L154 492L136 304Z" fill="none" stroke="#2f5860" stroke-width="3"/>
+  <g id="basin">
+    <rect x="232" y="176" width="220" height="384" rx="4" fill="#e4f1ee"/>
+    <g id="lanes" stroke="#e8491d" stroke-width="2"><path d="M276 176V560"/><path d="M320 176V560"/><path d="M364 176V560"/><path d="M408 176V560"/></g>
+    <g id="buoys" fill="#e8491d"><circle cx="276" cy="200" r="5"/><circle cx="276" cy="248" r="5"/><circle cx="276" cy="296" r="5"/><circle cx="276" cy="344" r="5"/><circle cx="276" cy="392" r="5"/><circle cx="276" cy="440" r="5"/><circle cx="276" cy="488" r="5"/><circle cx="276" cy="536" r="5"/><circle cx="320" cy="200" r="5"/><circle cx="320" cy="248" r="5"/><circle cx="320" cy="296" r="5"/><circle cx="320" cy="344" r="5"/><circle cx="320" cy="392" r="5"/><circle cx="320" cy="440" r="5"/><circle cx="320" cy="488" r="5"/><circle cx="320" cy="536" r="5"/><circle cx="364" cy="200" r="5"/><circle cx="364" cy="248" r="5"/><circle cx="364" cy="296" r="5"/><circle cx="364" cy="344" r="5"/><circle cx="364" cy="392" r="5"/><circle cx="364" cy="440" r="5"/><circle cx="364" cy="488" r="5"/><circle cx="364" cy="536" r="5"/><circle cx="408" cy="200" r="5"/><circle cx="408" cy="248" r="5"/><circle cx="408" cy="296" r="5"/><circle cx="408" cy="344" r="5"/><circle cx="408" cy="392" r="5"/><circle cx="408" cy="440" r="5"/><circle cx="408" cy="488" r="5"/><circle cx="408" cy="536" r="5"/></g>
+  </g>
+  <g id="steps" fill="#fff">
+    <rect x="252" y="572" width="100" height="6"/><rect x="252" y="586" width="100" height="6"/><rect x="252" y="600" width="100" height="6"/>
+  </g>
+  <g id="ladder" fill="none" stroke="#fff" stroke-width="4"><path d="M462 300h22M462 316h22M462 332h22"/></g>
+  <g id="sauna">
+    <rect x="506" y="372" width="84" height="116" fill="#fff"/>
+    <path d="M548 372v116M506 430h84" stroke="#0d2f35" stroke-width="2"/>
+  </g>
+  <g id="swimmer" fill="#0d2f35"><circle cx="342" cy="352" r="8"/><path d="M334 366h16l-4 44h-8z"/></g>
+</svg>
