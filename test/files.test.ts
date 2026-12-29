@@ -7,11 +7,12 @@ import {
   rename,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { swap, versionOf } from '../src/files.ts';
+import { swap, versionOf, withLock } from '../src/files.ts';
 import { findDesign, listThings, readDesignFile, svgSize, writeDesignFile } from '../src/folder.ts';
 import { add, project, tempDir } from './helpers.ts';
 
@@ -127,6 +128,22 @@ test('a version saved in the middle of a write is never lost', async () => {
   assert.deepEqual(await readdir(dir), ['a.txt']);
 });
 
+test('a lock left behind is taken away; one with something in it is not waited on for ever', async () => {
+  const dir = await tempDir();
+  const lock = join(dir, 'lock');
+  await mkdir(lock);
+  await utimes(lock, 1, 1);
+  assert.equal(await withLock(dir, async () => 'done', 500), 'done');
+  await add(lock, { x: '' });
+  await utimes(lock, 1, 1);
+  const { user } = process.cpuUsage();
+  await assert.rejects(
+    withLock(dir, async () => 'done', 500),
+    /remove .*lock/,
+  );
+  assert.ok(process.cpuUsage().user - user < 300_000, 'it rests between two tries');
+});
+
 test('who may read a file stays as it was', async () => {
   const design = await project({ 'shared/a.css': 'x' });
   await chmod(join(design, 'shared/a.css'), 0o600);
@@ -145,6 +162,8 @@ test('pages and drawings are found by their files, with their size', async () =>
     'screens/4-empty/notes.txt': 'x',
     'drawings/sub/logo.svg': '<?xml version="1.0"?><svg viewBox="0 0 48 24"></svg>',
     'drawings/photo.png': 'x',
+    'screens/e\u0301cran/index.html': 'x',
+    'screens/\u0939\u093f\u0928\u094d\u0926\u0940/index.html': 'x',
   });
   assert.deepEqual(
     (await listThings(design)).map((t) => [t.path, t.title, t.w, t.h]),
@@ -152,11 +171,21 @@ test('pages and drawings are found by their files, with their size', async () =>
       ['screens/2-cart', 'The cart', 390, 844],
       ['screens/3-odd', '3-odd', 1440, 900],
       ['screens/10-end', '10-end', 1440, 900],
+      ['screens/e\u0301cran', 'e\u0301cran', 1440, 900],
+      [
+        'screens/\u0939\u093f\u0928\u094d\u0926\u0940',
+        '\u0939\u093f\u0928\u094d\u0926\u0940',
+        1440,
+        900,
+      ],
       ['drawings/sub/logo.svg', 'sub/logo', 48, 24],
     ],
   );
   assert.deepEqual(svgSize('<svg width="100" viewBox="0 0 50 25">'), { w: 100, h: 50 });
   assert.deepEqual(svgSize('<svg width="100%" height="1e9">'), { w: 300, h: 300 });
+  const begun = performance.now();
+  svgSize('<svg '.repeat(13_000));
+  assert.ok(performance.now() - begun < 100, 'one made to be slow is not');
 });
 
 test('the design folder is found from inside the project, never behind a link', async () => {

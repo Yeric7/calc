@@ -9,7 +9,7 @@ export const COMMENTS = 'comments.json';
 /** The folders of design/ that pages load from and agents work in. Nothing else is given out. */
 const OPEN = ['screens', 'drawings', 'shared'];
 /** A name that works in a path, an address and a shell, and is not hidden. */
-const NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_ .()@+-]{0,99}$/u;
+const NAME = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_ .()@+-]{0,99}$/u;
 const MAX_DEPTH = 12;
 /** What an agent may write in one go. */
 const MAX_WRITE = 10 * 1024 * 1024;
@@ -183,7 +183,9 @@ async function drawingsIn(design: string, dir: string, depth = 0): Promise<Thing
 
 /** How large a drawing says it is: width and height, else its viewBox. */
 export function svgSize(text: string): Size {
-  const root = /<svg(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(text)?.[0] ?? '';
+  // The first one only: to try each of thousands would take seconds.
+  const from = text.slice(Math.max(0, text.search(/<svg(?=[\s/>])/i)));
+  const root = /^<svg(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(from)?.[0] ?? '';
   const value = (name: string) =>
     new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(root)?.slice(1).join('') ?? '';
   const pixels = (length: string) => Number(/^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/.exec(length)?.[1]);

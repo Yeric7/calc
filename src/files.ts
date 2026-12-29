@@ -153,9 +153,13 @@ const LOCK_WAIT_MS = 15_000;
 const LOCK_STALE_MS = 30_000;
 
 /** Run `work` while no other Calque process does something under the same lock. */
-export async function withLock<T>(dir: string, work: () => Promise<T>): Promise<T> {
+export async function withLock<T>(
+  dir: string,
+  work: () => Promise<T>,
+  wait = LOCK_WAIT_MS,
+): Promise<T> {
   const lock = join(dir, 'lock');
-  const end = Date.now() + LOCK_WAIT_MS;
+  const end = Date.now() + wait;
   for (;;) {
     try {
       await mkdir(lock);
@@ -163,10 +167,11 @@ export async function withLock<T>(dir: string, work: () => Promise<T>): Promise<
     } catch (err) {
       if (codeOf(err) !== 'EEXIST') throw err;
     }
+    // One that cannot be taken away, because something lies in it, is not Calque's.
+    if (Date.now() > end) throw new Refusal(`busy: if no Calque runs, remove ${lock}`, 503);
     const info = await infoOf(lock);
     if (info && Date.now() - info.mtimeMs > LOCK_STALE_MS) await rmdir(lock).catch(() => undefined);
-    else if (Date.now() > end) throw new Refusal(`busy: if no Calque runs, remove ${lock}`, 503);
-    else await new Promise((r) => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 15));
   }
   try {
     return await work();
