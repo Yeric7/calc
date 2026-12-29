@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitOf, fitted, fitView, placed, toCanvas, zoomAt } from '../src/canvas/view.ts';
+import { fitOf, fitted, fitView, nearest, placed, toCanvas, zoomAt } from '../src/canvas/view.ts';
 
 test('zooming leaves the point under the cursor where it is', () => {
   const at = { x: 300, y: 200 };
@@ -8,6 +8,16 @@ test('zooming leaves the point under the cursor where it is', () => {
   const after = zoomAt(before, at, 2);
   assert.deepEqual(toCanvas(after, at), toCanvas(before, at));
   assert.equal(zoomAt(before, at, 1e9).k, 16);
+});
+
+test('zooming by a key goes to what is there, not between things', () => {
+  const all = [
+    { x: 0, y: 0, w: 10, h: 10 },
+    { x: 100, y: 0, w: 10, h: 10 },
+  ];
+  assert.deepEqual(nearest({ x: 70, y: 5 }, all), { x: 100, y: 5 });
+  assert.deepEqual(nearest({ x: 3, y: 4 }, all), { x: 3, y: 4 });
+  assert.deepEqual(nearest({ x: 3, y: 4 }, []), { x: 3, y: 4 });
 });
 
 test('fitting shows all of it in the middle, and makes nothing larger', () => {

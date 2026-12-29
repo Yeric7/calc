@@ -87,12 +87,22 @@ test('a page can be used and scrolled, and a comment stays where it was made in 
   const { page } = await open(t, design);
   await wordsIn(page, 'screens/a').getByText('First').waitFor();
   await rest(page, 900);
+  // Quick presses add up, and `0` is the real size, also in the middle of a move.
+  for (const key of ['-', '-', '0']) await page.keyboard.press(key);
+  await rest(page);
+  assert.equal(Math.round((await boxOf(page, 'screens/a')).width), 1440);
+  // From far away, a double click brings it close as well.
+  for (let i = 0; i < 6; i++) await page.keyboard.press('-');
+  await rest(page);
+  const far = await boxOf(page, 'screens/a');
+  await page.mouse.dblclick(far.x + far.width / 2, far.y + far.height / 2);
+  await page.getByText('Esc to leave').waitFor();
+  await rest(page);
   const box = await boxOf(page, 'screens/a');
+  assert.ok(box.width > 900 && far.width < 600, `from ${far.width} to ${box.width}`);
   assert.ok(Math.abs(box.height / box.width - 900 / 1440) < 0.01, 'it keeps its own height');
   const k = box.width / 1440;
-
-  await page.mouse.dblclick(box.x + 200, box.y + 200);
-  await page.getByText('Esc to leave').waitFor();
+  await page.mouse.move(box.x + 200, box.y + 200);
   await page.mouse.wheel(0, 700);
   await rest(page);
   await page.frameLocator('iframe').getByText('press', { exact: true }).click();

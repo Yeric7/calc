@@ -5,6 +5,7 @@ import { button, byId, make } from './dom.ts';
 import { Frame } from './frames.ts';
 import {
   fitView,
+  nearest,
   type Point,
   placed,
   type Rect,
@@ -21,6 +22,8 @@ const percent = byId('percent');
 const frames = new Map<string, Frame>();
 let state: State | null = null;
 let view: View = { x: 0, y: 0, k: 1 };
+/** Where a move that still runs will end. */
+let goal: View | null = null;
 /** Until the person moves, everything stays in sight. */
 let isFollowing = true;
 let isCommenting = false;
@@ -39,12 +42,17 @@ function setView(next: View): void {
 }
 
 let moving = 0;
-function goTo(to: View): void {
+function halt(): void {
   cancelAnimationFrame(moving);
+  goal = null;
+}
+function goTo(to: View): void {
+  halt();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     setView(to);
     return;
   }
+  goal = to;
   const from = view;
   const begun = performance.now();
   const step = (now: number) => {
@@ -53,6 +61,7 @@ function goTo(to: View): void {
     const between = (a: number, b: number) => a + (b - a) * e;
     setView({ x: between(from.x, to.x), y: between(from.y, to.y), k: between(from.k, to.k) });
     if (t < 1) moving = requestAnimationFrame(step);
+    else goal = null;
   };
   moving = requestAnimationFrame(step);
 }
@@ -60,14 +69,24 @@ function goTo(to: View): void {
 /** The person moves: from now on nothing else does. */
 function move(to: View, isSmooth = false): void {
   isFollowing = false;
-  cancelAnimationFrame(moving);
+  halt();
   if (isSmooth) goTo(to);
   else setView(to);
 }
 
 const room = () => ({ w: stage.clientWidth, h: stage.clientHeight });
-const zoomBy = (by: number) =>
-  move(zoomAt(view, { x: room().w / 2, y: room().h / 2 }, view.k * by), true);
+/** Zoom about the middle, or about what is nearest to it: never into an empty place. */
+function zoomBy(by: number): void {
+  // Quick presses add up: each goes on from where the one before will end.
+  const from = goal ?? view;
+  const { w, h } = room();
+  const rects = [...frames.values()].map((f) => f.rect);
+  const { x, y } = nearest(toCanvas(from, { x: w / 2, y: h / 2 }), rects);
+  const [px, py] = [x * from.k + from.x, y * from.k + from.y];
+  const isSeen = px >= 0 && py >= 0 && px <= w && py <= h;
+  const next = zoomAt(from, { x: px, y: py }, from.k * by);
+  move(isSeen ? next : { ...next, x: next.x + w / 2 - px, y: next.y + h / 2 - py }, true);
+}
 
 function everything(): Rect | null {
   const all = [...frames.values()].map((f) => f.rect);
@@ -171,6 +190,9 @@ stage.addEventListener('dblclick', (e) => {
   leavePage();
   inside = frame;
   frame.enter();
+  // From far away nobody can read it, or hit a button.
+  const near = readView(frame.rect, room(), 72);
+  if (near.k > view.k * 1.2) move(near, true);
   byId('inside').hidden = false;
 });
 addEventListener('message', (e: MessageEvent<object>) => {
@@ -198,7 +220,7 @@ byId('fit').addEventListener('click', () => {
   fitAll();
   isFollowing = true;
 });
-percent.addEventListener('click', () => zoomBy(1 / view.k));
+percent.addEventListener('click', () => zoomBy(1 / (goal ?? view).k));
 
 const STEP = 80;
 const KEYS: Record<string, () => void> = {
@@ -207,7 +229,7 @@ const KEYS: Record<string, () => void> = {
   '+': () => zoomBy(1.3),
   '=': () => zoomBy(1.3),
   '-': () => zoomBy(1 / 1.3),
-  '0': () => zoomBy(1 / view.k),
+  '0': () => zoomBy(1 / (goal ?? view).k),
   '1': () => byId('fit').click(),
   ArrowLeft: () => move({ ...view, x: view.x + STEP }),
   ArrowRight: () => move({ ...view, x: view.x - STEP }),
@@ -338,7 +360,7 @@ async function run(): Promise<void> {
 function say(err: unknown): void {
   const isGone = err instanceof NoKey || err instanceof TypeError;
   const text = isGone
-    ? 'This canvas has stopped. Run `calque open` in the project for a new one.'
+    ? 'This canvas has stopped. Run `design/.calque/calque open` in the project for a new one.'
     : (err as Error).message;
   notice('lost', [make('p', { role: 'alert' }, text)]);
 }

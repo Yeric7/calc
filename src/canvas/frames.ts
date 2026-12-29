@@ -72,6 +72,7 @@ export class Frame {
 
   place(at: Point): void {
     this.at = at;
+    this.label();
     const { x, y, w, h } = this.rect;
     this.el.style.transform = `translate(${x}px, ${y}px)`;
     this.el.style.width = `${w}px`;
@@ -80,7 +81,8 @@ export class Frame {
   }
 
   private label(): void {
-    const { title, w, h, path } = this.thing;
+    const { title, path } = this.thing;
+    const { w, h } = this.rect;
     this.name.replaceChildren(title, make('span', {}, `${w} × ${h}`));
     this.name.title = `design/${path}`;
     this.el.setAttribute('aria-label', title);

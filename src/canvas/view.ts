@@ -38,6 +38,15 @@ export function readView(r: Rect, room: { w: number; h: number }, margin: number
   return { k, x: (room.w - r.w * k) / 2 - r.x * k, y: margin - r.y * k };
 }
 
+/** The point of `all` that is nearest to `p`; `p` itself where it lies on one of them. */
+export function nearest(p: Point, all: readonly Rect[]): Point {
+  const within = (v: number, from: number, size: number) =>
+    Math.min(Math.max(v, from), from + size);
+  const far = (q: Point) => Math.hypot(q.x - p.x, q.y - p.y);
+  const points = all.map((r) => ({ x: within(p.x, r.x, r.w), y: within(p.y, r.y, r.h) }));
+  return points.sort((a, b) => far(a) - far(b))[0] ?? p;
+}
+
 const GAP = 120;
 const ROW = 9000;
 
