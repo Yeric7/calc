@@ -1,0 +1,340 @@
+/* Red is the person, blue is an agent. Nothing else has a colour: the pages do. */
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#e7e7e7, #121315);
+  --panel: light-dark(#fcfcfc, #1e1f22);
+  --field: light-dark(#ececec, #101113);
+  --taken: light-dark(#dcdcdc, #44454c);
+  --ink: light-dark(#181818, #f3f3f4);
+  --dim: light-dark(#5c5c5c, #b4b5bc);
+  --you: light-dark(#c22a0b, #ff7a5a);
+  --agent: light-dark(#1f55c4, #8fb2ff);
+  --pin: #c92b0c;
+  --pin-agent: #1f55c4;
+  --edge: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.12));
+  --lift: 0 0 0 1px var(--edge), 0 8px 26px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55));
+  font:
+    14px / 20px system-ui,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+p {
+  margin: 0;
+}
+
+button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--field);
+}
+button:disabled {
+  opacity: 0.5;
+}
+button.main {
+  color: var(--panel);
+  background: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#stage.moving {
+  cursor: grabbing;
+}
+#stage.commenting .cover {
+  cursor: crosshair;
+}
+#world {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.frame {
+  position: absolute;
+}
+.holder,
+.cover {
+  position: absolute;
+  inset: 0;
+}
+.holder {
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 6px 40px light-dark(rgb(0 0 0 / 0.09), rgb(0 0 0 / 0.4));
+}
+.holder > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  /* A page without a colour of its own is as it is in any browser. */
+  color-scheme: light;
+}
+.holder > .coming {
+  opacity: 0;
+}
+.frame.inside .cover {
+  pointer-events: none;
+}
+.frame.inside .holder {
+  outline: calc(2px / var(--k)) solid var(--ink);
+}
+.name {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  gap: 8px;
+  max-width: calc(var(--w) * var(--k) * 1px);
+  min-height: 28px;
+  padding: 0;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  transform: scale(calc(1 / var(--k)));
+  transform-origin: 0 100%;
+}
+.name:hover {
+  background: none;
+  text-decoration: underline;
+}
+.name span {
+  color: var(--dim);
+}
+
+/* Its tip is the place. */
+.pin {
+  position: absolute;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 4px;
+  color: #fff;
+  background: var(--pin);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.35);
+  font-weight: 600;
+  font-size: 13px;
+  transform: translateY(-100%) scale(calc(1 / var(--k)));
+  transform-origin: 0 100%;
+}
+.pin[hidden] {
+  display: none;
+}
+.pin:hover,
+.pin.open {
+  z-index: 1;
+  background: #8f1c05;
+}
+.pin.answered {
+  background: var(--pin-agent);
+}
+.pin.done {
+  background: #6b6b6b;
+}
+.outline {
+  position: absolute;
+  outline: calc(2px / var(--k)) solid var(--pin);
+  pointer-events: none;
+}
+
+#bar,
+#card,
+#inside,
+#notices > div {
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: var(--lift);
+}
+#bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  gap: 2px;
+  align-items: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+#bar svg {
+  width: 18px;
+  margin-right: 6px;
+  vertical-align: -4px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+#bar hr {
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  border: 0;
+  background: var(--edge);
+}
+#bar [aria-pressed="true"] {
+  background: var(--taken);
+}
+#percent {
+  min-width: 62px;
+  font-variant-numeric: tabular-nums;
+}
+
+#card {
+  position: absolute;
+  width: min(300px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 12px;
+  overflow: auto;
+}
+#card .on {
+  margin-bottom: 8px;
+  overflow: hidden;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#card ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#card li {
+  margin-bottom: 10px;
+}
+#card li p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#card .you {
+  color: var(--you);
+}
+#card .agent {
+  color: var(--agent);
+}
+#card .state {
+  margin-bottom: 8px;
+  color: var(--dim);
+  font-size: 13px;
+}
+#card textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--dim);
+  border-radius: 7px;
+  color: inherit;
+  background: var(--panel);
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+  max-height: 40vh;
+}
+#card textarea:focus-visible {
+  outline-offset: -2px;
+}
+#card .error {
+  color: var(--you);
+}
+#card .row {
+  display: flex;
+  margin-top: 8px;
+}
+#card .main {
+  margin-left: auto;
+}
+
+#empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(380px, calc(100vw - 32px));
+  text-align: center;
+  transform: translate(-50%, -60%);
+  pointer-events: none;
+}
+#empty h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+}
+#empty p {
+  color: var(--dim);
+}
+#inside {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  padding: 6px 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+#notices {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  display: grid;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  gap: 8px;
+  justify-items: center;
+  transform: translateX(-50%);
+}
+#notices > div {
+  display: flex;
+  padding: 8px 8px 8px 14px;
+  gap: 8px;
+  align-items: center;
+}
+#notices button {
+  flex: none;
+  background: var(--field);
+}
+
+@media (max-width: 520px) {
+  #out,
+  #in,
+  #percent {
+    display: none;
+  }
+}

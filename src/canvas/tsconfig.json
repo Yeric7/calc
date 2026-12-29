@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.build.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "types": [],
+    "rootDir": ".",
+    "outDir": "../../dist/canvas"
+  },
+  "include": ["."],
+  "exclude": []
+}

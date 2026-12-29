@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calque</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 4h9v9H2z' fill='%23fff' stroke='%23181818'/%3E%3Ccircle cx='11' cy='5' r='3.5' fill='%23d92d0b'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body>
+    <main id="stage" aria-label="Canvas. Arrows move it, plus and minus zoom, C comments.">
+      <div id="world"></div>
+    </main>
+    <div id="empty" hidden>
+      <h1>Nothing here yet</h1>
+      <p>Ask your agent for a page or a drawing. It appears here as soon as its file is written.</p>
+    </div>
+    <div id="notices"></div>
+    <section id="card" role="dialog" aria-label="Comment" hidden></section>
+    <p id="inside" role="status" hidden>You are using this page. Esc to leave.</p>
+    <nav id="bar" aria-label="Tools">
+      <button type="button" id="move" aria-pressed="true" title="Move (V). Drag or scroll; ⌘ or Ctrl and scroll to zoom">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3l12 6-5.2 1.8L9 16z" /></svg>Move
+      </button>
+      <button type="button" id="comment" aria-pressed="false" title="Comment (C), then click on anything">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 4h13v9.5H9L5.5 17v-3.500h-2z" /></svg>Comment
+      </button>
+      <hr />
+      <button type="button" id="out" title="Zoom out (−)" aria-label="Zoom out">−</button>
+      <button type="button" id="percent" title="Real size (0)">100 %</button>
+      <button type="button" id="in" title="Zoom in (+)" aria-label="Zoom in">+</button>
+      <button type="button" id="fit" title="See everything (1)">Fit</button>
+    </nav>
+  </body>
+</html>
