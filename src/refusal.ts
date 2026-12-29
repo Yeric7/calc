@@ -1,4 +1,4 @@
-/** Something Calque will not or cannot do, in words the person or the agent can act on. */
+/** Something Calc will not or cannot do, in words the person or the agent can act on. */
 export class Refusal extends Error {
   /** The HTTP status that fits, where it is answered over HTTP. */
   readonly status: number;

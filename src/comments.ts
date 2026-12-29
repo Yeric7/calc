@@ -30,7 +30,7 @@ const MAX_COMMENTS = 2000;
 const MAX_REPLIES = 200;
 const MAX_N = 999_999_999;
 
-export const EMPTY = `${JSON.stringify({ calque: 1, comments: [] }, null, 2)}\n`;
+export const EMPTY = `${JSON.stringify({ calc: 1, comments: [] }, null, 2)}\n`;
 
 /** Words as somebody wrote them: their lines stay, anything that does not show goes. */
 const words = (value: unknown): string =>
@@ -103,8 +103,8 @@ async function change<T>(design: string, edit: (all: Comment[]) => T): Promise<T
       const out = edit(all);
       // Somebody else, git for one, may write this file without asking for the lock.
       if ((await load(design)).version !== version) continue;
-      const text = `${JSON.stringify({ calque: 1, comments: [...all, ...odd] }, null, 2)}\n`;
-      // Who may read it is not Calque's to change.
+      const text = `${JSON.stringify({ calc: 1, comments: [...all, ...odd] }, null, 2)}\n`;
+      // Who may read it is not Calc's to change.
       await writeOwn(file, text, ((await infoOf(file))?.mode ?? 0o644) & 0o777);
       return out;
     }

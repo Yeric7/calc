@@ -16,7 +16,7 @@ const gate = await openGate([new URL(url).host, ...FONTS]);
 const browser = await chromium.launch({
   // Loopback as well: Chromium would leave it out.
   proxy: { server: gate, bypass: '<-loopback>' },
-  chromiumSandbox: process.env.CALQUE_NO_SANDBOX !== '1',
+  chromiumSandbox: process.env.CALC_NO_SANDBOX !== '1',
   args: [
     // No name is looked up but by the gate, and WebRTC sends nothing past it.
     '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',

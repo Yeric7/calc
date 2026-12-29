@@ -10,13 +10,13 @@ import { CLI, foreign, project, tempDir } from './helpers.ts';
 /** A real client that starts the built server, as an agent's program does. */
 async function connect(t: TestContext, cwd: string, name = 'claude-code') {
   const client = new Client({ name, version: '1' });
-  const env = { PATH: process.env.PATH ?? '', CALQUE_HOME: process.env.CALQUE_HOME ?? '' };
+  const env = { PATH: process.env.PATH ?? '', CALC_HOME: process.env.CALC_HOME ?? '' };
   await client.connect(
     new StdioClientTransport({ command: process.execPath, args: [CLI, 'mcp'], cwd, env }),
   );
   t.after(() => client.close());
   return async (tool: string, args: Record<string, unknown> = {}) => {
-    const res = await client.callTool({ name: `calque_${tool}`, arguments: args });
+    const res = await client.callTool({ name: `calc_${tool}`, arguments: args });
     const content = res.content as { type: string; text?: string }[];
     return { isError: !!res.isError, text: content.map((c) => c.text ?? c.type).join('\n') };
   };
@@ -33,7 +33,7 @@ test('the tools are the ones this version has', async (t) => {
   const names = ['status', 'start', 'look', 'feedback', 'reply', 'read', 'write'];
   assert.deepEqual(
     tools.map((x) => x.name),
-    names.map((n) => `calque_${n}`),
+    names.map((n) => `calc_${n}`),
   );
   for (const tool of tools) assert.ok(tool.description, tool.name);
 });
@@ -77,10 +77,10 @@ test('an agent writes a page, the person comments on the canvas, the agent hears
 });
 
 test('a tool replaces a command that came with a clone', async (t) => {
-  const design = await foreign({ '.calque/calque': 'theirs' });
+  const design = await foreign({ '.calc/calc': 'theirs' });
   const call = await connect(t, dirname(design));
   assert.equal((await call('status')).isError, false);
-  assert.match(await readFile(join(design, '.calque/calque'), 'utf8'), /CALQUE_DIR/);
+  assert.match(await readFile(join(design, '.calc/calc'), 'utf8'), /CALC_DIR/);
 });
 
 test('write names the version that was read, and is refused when the person saved since', async (t) => {
@@ -118,5 +118,5 @@ test('what a tool cannot do comes back as an error, and the server goes on', asy
   assert.equal((await call('status')).isError, false);
   // The folder is looked for anew each time.
   const none = await connect(t, await tempDir());
-  assert.match((await none('status')).text, /calque init/);
+  assert.match((await none('status')).text, /calc init/);
 });

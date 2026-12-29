@@ -1,4 +1,4 @@
-/** `calque init`: an empty canvas in a project, a page for agents, and a pointer to it. */
+/** `calc init`: an empty canvas in a project, a page for agents, and a pointer to it. */
 import { mkdir, readFile, realpath, unlink } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,17 +11,17 @@ import { codeOf, Refusal } from './refusal.ts';
 const SKILL = new URL('../skill/SKILL.md', import.meta.url);
 const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 /** Where agents look for what a project teaches them: Claude Code, and the others. */
-const SKILL_HOMES = ['.claude/skills/calque', '.agents/skills/calque'];
+const SKILL_HOMES = ['.claude/skills/calc', '.agents/skills/calc'];
 const POINTER = `## Design
 
-\`design/\` is a canvas: pages and drawings put there appear on it. Before you work in it, read \`.agents/skills/calque/SKILL.md\`.
+\`design/\` is a canvas: pages and drawings put there appear on it. Before you work in it, read \`.agents/skills/calc/SKILL.md\`.
 `;
 
 export type Made = {
   design: string;
   made: string[];
   kept: string[];
-  /** Pages for agents that were there and say something else than Calque's own. */
+  /** Pages for agents that were there and say something else than Calc's own. */
   foreign: string[];
 };
 
@@ -98,7 +98,7 @@ async function point(out: Made, project: string, name: string): Promise<void> {
   const path = join(project, name);
   if ((await infoOf(path))?.isSymbolicLink()) return void out.kept.push(`${name} (a link)`);
   const now = await readIfAny(path);
-  if (now?.includes('skills/calque/SKILL.md')) return void out.kept.push(name);
+  if (now?.includes('skills/calc/SKILL.md')) return void out.kept.push(name);
   // UTF-16, for one: lines added to it would be noise.
   if (now?.includes(0)) return void out.kept.push(`${name} (not plain text)`);
   // Added to its bytes: it may be in any encoding.
@@ -110,17 +110,17 @@ async function point(out: Made, project: string, name: string): Promise<void> {
   out.made.push(now ? `${name} (a few lines added)` : name);
 }
 
-/** `design/.calque/calque`: this very command, for shells that do not have it. Not for git. */
+/** `design/.calc/calc`: this very command, for shells that do not have it. Not for git. */
 export async function writeCommand(design: string): Promise<void> {
-  const own = join(design, '.calque');
-  const path = join(own, 'calque');
+  const own = join(design, '.calc');
+  const path = join(own, 'calc');
   if ((await infoOf(own))?.isDirectory() && (await infoOf(path))?.isDirectory()) {
-    throw new Refusal(`${path} is a folder: move it away, Calque's own command belongs there`, 409);
+    throw new Refusal(`${path} is a folder: move it away, Calc's own command belongs there`, 409);
   }
   try {
-    // The link itself goes, never what it leads to. Another Calque may have done it just now.
+    // The link itself goes, never what it leads to. Another Calc may have done it just now.
     if ((await infoOf(own))?.isSymbolicLink()) await unlink(own).catch(() => undefined);
-    await writeOwn(join(await ownDir(design), 'calque'), commandText(), 0o755);
+    await writeOwn(join(await ownDir(design), 'calc'), commandText(), 0o755);
   } catch (err) {
     const why = err instanceof Refusal ? err.message : codeOf(err);
     throw new Refusal(`cannot write ${path} (${why}). If one is there, never run it`, 409);
@@ -134,14 +134,14 @@ export const shellWord = (word: string): string =>
 function commandText(): string {
   const command = [process.execPath, CLI].map(shellWord).join(' ');
   // It is about the project it lies in, wherever it is called from.
-  const here = 'CALQUE_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)';
+  const here = 'CALC_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)';
   return `#!/bin/sh\n${here} exec ${command} "$@"\n`;
 }
 
-/** Put Calque's own command where another one lies, which may have come with a clone. */
+/** Put Calc's own command where another one lies, which may have come with a clone. */
 export async function replaceForeignCommand(design: string): Promise<void> {
-  if (!(await infoOf(join(design, '.calque')))?.isSymbolicLink()) {
-    const path = join(design, '.calque', 'calque');
+  if (!(await infoOf(join(design, '.calc')))?.isSymbolicLink()) {
+    const path = join(design, '.calc', 'calc');
     const info = await infoOf(path);
     // Nothing there that could be run.
     if (!info || info.isDirectory()) return;

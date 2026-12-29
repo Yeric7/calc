@@ -31,7 +31,7 @@ test('nothing is read or written outside the open folders', async () => {
     'screens\\..\\x.html',
     'screens/x\0.html',
     'screens/.hidden',
-    '.calque/calque',
+    '.calc/calc',
     '.git/config',
     'comments.json',
     'brief.md',
@@ -70,11 +70,11 @@ test('no link is followed, wherever it stands and whatever it leads to', async (
   assert.deepEqual(await listThings(design), []);
 });
 
-test('Calque writes nothing of its own through a link either', async () => {
+test('Calc writes nothing of its own through a link either', async () => {
   const design = await project();
   const away = await tempDir();
-  await rename(join(design, '.calque'), join(design, 'was'));
-  await symlink(away, join(design, '.calque'));
+  await rename(join(design, '.calc'), join(design, 'was'));
+  await symlink(away, join(design, '.calc'));
   await assert.rejects(writeDesignFile(design, 'screens/a/index.html', bytes('x')), /link/);
   assert.deepEqual(await readdir(away), []);
 });
@@ -192,7 +192,7 @@ test('the design folder is found from inside the project, never behind a link', 
   const design = await project({ 'screens/a/index.html': 'x' });
   assert.equal(await findDesign(join(design, 'screens/a')), design);
   const other = await tempDir();
-  await assert.rejects(findDesign(other, true), /calque init/);
+  await assert.rejects(findDesign(other, true), /calc init/);
   await symlink(design, join(other, 'design'));
   await assert.rejects(findDesign(other), /link/);
 });

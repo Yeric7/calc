@@ -109,7 +109,7 @@ test('pages come from an address of their own, under a secret path, and nothing 
     `${origin}/${'x'.repeat(32)}/screens/cart/`,
     `${pages}brief.md`,
     `${pages}comments.json`,
-    `${pages}.calque/calque`,
+    `${pages}.calc/calc`,
     `${pages}screens/cart/key.txt`,
     `${pages}shared/away/id_rsa`,
     `${pages}screens/..%2Fbrief.md`,
@@ -154,7 +154,7 @@ test('in a folder from elsewhere no script runs until the person allows it', asy
   assert.equal(await isTrusted(design), false);
 });
 
-test("Calque's own script comes before anything of the page", () => {
+test("Calc's own script comes before anything of the page", () => {
   const start = '<!-- a --><!doctype html>';
   assert.equal(withBridge(`${start}<p>`, 'B', null), `${start}<script>B</script><p>`);
   for (const page of ['<!--><script>1</script>--><!doctype html>', '<script>1</script>']) {

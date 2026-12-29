@@ -37,7 +37,7 @@ const TYPES: Record<string, string> = {
 /**
  * What a page may do. It reaches this server and Google Fonts, and nothing else. The server is
  * named because 'self' means nothing to a page that is nobody. With a nonce, for a folder from
- * elsewhere, no script runs but Calque's own.
+ * elsewhere, no script runs but Calc's own.
  */
 const pagePolicy = (origin: string, nonce: string | null) =>
   [
@@ -67,7 +67,7 @@ const PAGE_START = /^\uFEFF?(?:\s|<!--(?!-?>)(?:(?!--)[\s\S])*-->)*<!doctype[^>]
 /** How a page's text says its shadow roots are closed: they stay open, so the bridge sees inside. */
 const OPEN_ROOT = /(\bshadowrootmode\s*=\s*)(?:"[^"]*"|'[^']*'|[^\s>"']+)/gi;
 
-/** The page with Calque's own script as its very first; with a nonce, the only one that runs. */
+/** The page with Calc's own script as its very first; with a nonce, the only one that runs. */
 export function withBridge(html: string, bridge: string, nonce: string | null): string {
   const opened = html.replace(OPEN_ROOT, '$1open');
   // Last: whatever was changed before may have made a tag of what was none.
@@ -143,7 +143,7 @@ export type PageServer = Listening & {
 };
 
 /**
- * `isWhole`: for `look`, whose browser is Calque's own and is held by a gate (gate.ts). Elsewhere
+ * `isWhole`: for `look`, whose browser is Calc's own and is held by a gate (gate.ts). Elsewhere
  * a page is shown in a frame only: one that is the whole window could send it anywhere.
  */
 export async function servePages(
@@ -174,7 +174,7 @@ export async function servePages(
     res.end(req.method === 'HEAD' ? undefined : body);
   });
 
-  /** A file as it goes out: a page with Calque's script and its policy, a drawing with its own. */
+  /** A file as it goes out: a page with Calc's script and its policy, a drawing with its own. */
   const dressed = async ({ type, data }: File, origin: string) => {
     if (type === SVG) return { body: data, policy: DRAWING_POLICY };
     if (type !== HTML) return { body: data };

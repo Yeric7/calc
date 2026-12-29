@@ -12,14 +12,14 @@ import { Refusal } from './refusal.ts';
 import { runCanvas, start, stop } from './running.ts';
 import { HELD, TOOLS, type Tool } from './tools.ts';
 
-const USAGE = `calque: a blank canvas for a person and their coding agents
+const USAGE = `calc: a blank canvas for a person and their coding agents
 
-  calque init [<project>]     an empty canvas in design/, and a page for agents
-  calque open                 the canvas, in your browser
-  calque stop                 stop it
-  calque mcp                  the commands below as MCP tools, on stdin and stdout
+  calc init [<project>]     an empty canvas in design/, and a page for agents
+  calc open                 the canvas, in your browser
+  calc stop                 stop it
+  calc mcp                  the commands below as MCP tools, on stdin and stdout
 
-${TOOLS.map((t) => `  calque ${t.usage}`).join('\n')}
+${TOOLS.map((t) => `  calc ${t.usage}`).join('\n')}
 
   --dir <project>   another project than the one you are in
 `;
@@ -50,9 +50,9 @@ function parse() {
 const print = (text: string): void => {
   process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
 };
-/** The project that was named, or the one the command in design/.calque lies in, or this one. */
+/** The project that was named, or the one the command in design/.calc lies in, or this one. */
 const design = async () => {
-  const own = flags.dir === undefined ? process.env.CALQUE_DIR : undefined;
+  const own = flags.dir === undefined ? process.env.CALC_DIR : undefined;
   const found = own
     ? await designAt(own)
     : await findDesign(resolve(flags.dir ?? '.'), flags.dir !== undefined);
@@ -70,11 +70,11 @@ const COMMANDS: Record<string, () => Promise<void>> = {
     if (made.length) print(`Made: ${made.join(', ')}`);
     if (kept.length) print(`Left as it was: ${kept.join(', ')}`);
     if (foreign.length) {
-      print(`Look at these before an agent follows them, they are not this Calque's own words:`);
+      print(`Look at these before an agent follows them, they are not this Calc's own words:`);
       print(foreign.map((path) => `  ${path}`).join('\n'));
     }
     if (!(await isTrusted(design))) print(HELD);
-    const command = shellWord(relative('.', join(design, '.calque', 'calque')));
+    const command = shellWord(relative('.', join(design, '.calc', 'calc')));
     print(`Now ask your agent for a page, and run \`${command} open\`.`);
   },
   open: async () => {
@@ -103,7 +103,7 @@ function argsFor(tool: Tool): Record<string, unknown> {
   const args: Record<string, unknown> = { ...given };
   const names = tool.words ?? [];
   const wrong = Object.keys(args).find((name) => !(name in tool.properties));
-  if (wrong || (words.length && !names.length)) throw new Refusal(`calque ${tool.usage}`);
+  if (wrong || (words.length && !names.length)) throw new Refusal(`calc ${tool.usage}`);
   for (const [i, name] of names.entries()) {
     const rest = words.slice(i);
     if (!rest.length) break;
@@ -117,7 +117,7 @@ function argsFor(tool: Tool): Record<string, unknown> {
 async function runTool(tool: Tool): Promise<void> {
   const args = argsFor(tool);
   if (tool.name === 'write') {
-    if (process.stdin.isTTY) throw new Refusal(`the text comes on stdin: calque ${tool.usage}`);
+    if (process.stdin.isTTY) throw new Refusal(`the text comes on stdin: calc ${tool.usage}`);
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
     args.content = Buffer.concat(chunks);
@@ -144,8 +144,8 @@ try {
   if (flags.help) print(USAGE);
   else if (own) await own();
   else if (tool) await runTool(tool);
-  else throw new Refusal(`no command "${command}". \`calque help\` lists them`);
+  else throw new Refusal(`no command "${command}". \`calc help\` lists them`);
 } catch (err) {
-  console.error(err instanceof Refusal ? `calque: ${err.message}` : err);
+  console.error(err instanceof Refusal ? `calc: ${err.message}` : err);
   process.exitCode = 1;
 }

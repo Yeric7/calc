@@ -1,4 +1,4 @@
-/** A page or a drawing as it really is, in a browser of Calque's own that nobody sees. */
+/** A page or a drawing as it really is, in a browser of Calc's own that nobody sees. */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { Size, Thing } from './folder.ts';
@@ -11,9 +11,9 @@ const SHOOT = fileURLToPath(new URL('../dist/shoot.js', import.meta.url));
 const SHOT_MS = 45_000;
 const MAX_PNG = 40 * 1024 * 1024;
 const NO_BROWSER =
-  'Calque needs a Chromium for this. In the folder of Calque: npx playwright-core install chromium-headless-shell';
+  'Calc needs a Chromium for this. In the folder of Calc: npx playwright-core install chromium-headless-shell';
 const NO_SANDBOX =
-  'Chromium could not start its own sandbox on this system. If you trust the pages in this folder, set CALQUE_NO_SANDBOX=1';
+  'Chromium could not start its own sandbox on this system. If you trust the pages in this folder, set CALC_NO_SANDBOX=1';
 
 export async function look(
   design: string,

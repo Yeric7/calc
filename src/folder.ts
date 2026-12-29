@@ -14,9 +14,9 @@ const MAX_DEPTH = 12;
 /** What an agent may write in one go. */
 const MAX_WRITE = 10 * 1024 * 1024;
 
-/** Whether something of Calque lies in a folder: then it is a canvas, or passes for one. */
+/** Whether something of Calc lies in a folder: then it is a canvas, or passes for one. */
 export const isBegun = async (at: string): Promise<boolean> =>
-  !!((await infoOf(join(at, COMMENTS))) ?? (await infoOf(join(at, '.calque'))));
+  !!((await infoOf(join(at, COMMENTS))) ?? (await infoOf(join(at, '.calc'))));
 
 /** The canvas in this very folder, null when it is none. */
 export async function designAt(at: string): Promise<string | null> {
@@ -27,7 +27,7 @@ export async function designAt(at: string): Promise<string | null> {
   }
   // Not to be passed over for one further up: a command may lie in it that is not ours.
   if (!(await infoOf(join(at, COMMENTS)))) {
-    throw new Refusal(`${at} has no ${COMMENTS}: \`calque init\` there makes one`, 404);
+    throw new Refusal(`${at} has no ${COMMENTS}: \`calc init\` there makes one`, 404);
   }
   return realpath(at);
 }
@@ -39,23 +39,20 @@ export async function findDesign(from: string, isNamed = false): Promise<string>
     const found = (await designAt(join(dir, 'design'))) ?? (await designAt(dir));
     if (found) return found;
     if (isNamed || dirname(dir) === dir) {
-      throw new Refusal(
-        `no design folder in ${resolve(from)}: \`calque init\` there makes one`,
-        404,
-      );
+      throw new Refusal(`no design folder in ${resolve(from)}: \`calc init\` there makes one`, 404);
     }
   }
 }
 
-/** design/.calque, for what is Calque's own and not for git. */
+/** design/.calc, for what is Calc's own and not for git. */
 export async function ownDir(design: string, name = ''): Promise<string> {
   let at = design;
-  for (const part of ['.calque', name].filter(Boolean)) {
+  for (const part of ['.calc', name].filter(Boolean)) {
     at = join(at, part);
     if ((await infoOf(at))?.isSymbolicLink()) throw new Refusal(`${at} is a link`);
     await mkdir(at, { recursive: true });
   }
-  await writeNew(join(design, '.calque', '.gitignore'), '*\n');
+  await writeNew(join(design, '.calc', '.gitignore'), '*\n');
   return at;
 }
 

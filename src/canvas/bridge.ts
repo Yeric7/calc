@@ -1,5 +1,5 @@
 /**
- * Calque's own script, the first in every page it shows. It takes away the one way out that no
+ * Calc's own script, the first in every page it shows. It takes away the one way out that no
  * policy closes, tells the canvas how tall the page is and what lies at a point, and nothing else.
  * It runs beside the page's own scripts: what it says is what the page says.
  */
@@ -79,7 +79,7 @@
   }
 
   if (parent === window) return;
-  const say = (message: object) => parent.postMessage({ calque: 1, ...message }, '*');
+  const say = (message: object) => parent.postMessage({ calc: 1, ...message }, '*');
 
   const sayTall = () => say({ tall: document.documentElement.scrollHeight, at: innerHeight });
   new ResizeObserver(sayTall).observe(document.documentElement);

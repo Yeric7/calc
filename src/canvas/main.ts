@@ -272,7 +272,7 @@ function arrange(): void {
 function show(next: State): void {
   const isFirst = !state;
   state = next;
-  document.title = `${next.name}, Calque`;
+  document.title = `${next.name}, Calc`;
   const known = new Map(frames);
   frames.clear();
   const fresh: Frame[] = [];
@@ -360,7 +360,7 @@ async function run(): Promise<void> {
 function say(err: unknown): void {
   const isGone = err instanceof NoKey || err instanceof TypeError;
   const text = isGone
-    ? 'This canvas has stopped. Run `design/.calque/calque open` in the project for a new one.'
+    ? 'This canvas has stopped. Run `design/.calc/calc open` in the project for a new one.'
     : (err as Error).message;
   notice('lost', [make('p', { role: 'alert' }, text)]);
 }

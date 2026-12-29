@@ -1,8 +1,8 @@
 ---
-name: calque
+name: calc
 description: This project's design canvas, the design/ folder. Use when asked to design, draw, sketch or change something there, or when the person mentions the canvas or their comments on it.
 ---
-# Calque
+# Calc
 
 Files in `design/` appear on a canvas, live. The person looks, moves around and comments there.
 
@@ -12,7 +12,7 @@ Files in `design/` appear on a canvas, live. The person looks, moves around and 
 - Pages and drawings stand in the order of their names: `1-start`, `2-cart`.
 - A page is a plain web page and opens in any browser. On the canvas it reaches no network but Google Fonts, so keep everything else in `design/`.
 
-The command is `design/.calque/calque`. The same is there as MCP tools, `calque_status` and so on, when Calque is connected.
+The command is `design/.calc/calc`. The same is there as MCP tools, `calc_status` and so on, when Calc is connected.
 
 - `start` prints the address of the canvas: give it to the person.
 - `look <name> --size phone,desktop` takes pictures of a page as it really is, also with the canvas closed. `--full`: its whole length.
@@ -20,7 +20,7 @@ The command is `design/.calque/calque`. The same is there as MCP tools, `calque_
 - `reply <number> "<text>" --done` answers one where it was made.
 - `status` says what is there.
 
-**Do not overwrite their work.** They may edit these files too: read a file again right before you change it. For a file they may have open, use `read`, then `write --version`, which refuses when it was changed since. Leave `comments.json` and `.calque/` to Calque.
+**Do not overwrite their work.** They may edit these files too: read a file again right before you change it. For a file they may have open, use `read`, then `write --version`, which refuses when it was changed since. Leave `comments.json` and `.calc/` to Calc.
 
 ## Worth keeping in mind
 

@@ -28,7 +28,7 @@ export type State = {
   held: boolean;
 };
 
-const KEY = 'calque';
+const KEY = 'calc';
 
 /** The key comes behind the #, which no server sees. It leaves the address bar at once. */
 function takeKey(): string {

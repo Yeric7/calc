@@ -6,7 +6,7 @@ import { type Fit, fitOf, fitted, type Point, type Rect } from './view.ts';
 /** What lies at a point of a page, as the page tells it. */
 export type Picked = { selector?: string; excerpt?: string; box?: Rect };
 type Message = {
-  calque?: unknown;
+  calc?: unknown;
   tall?: unknown;
   at?: unknown;
   scroll?: unknown;
@@ -154,7 +154,7 @@ export class Frame {
     const isFrom = (s: Sheet | null): s is Sheet =>
       s?.el instanceof HTMLIFrameElement && s.el.contentWindow === from;
     const sheet = [this.sheet, this.next].find(isFrom);
-    if (!sheet || m?.calque !== 1) return;
+    if (!sheet || m?.calc !== 1) return;
     if (typeof m.tall === 'number' && typeof m.at === 'number') this.grow(sheet, m.tall, m.at);
     if (sheet !== this.sheet) return;
     if (isPoint(m.scroll)) {

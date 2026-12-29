@@ -1,5 +1,5 @@
 /**
- * A real browser for the tests: Chromium, or WebKit with BROWSER=webkit. In the folder of Calque,
+ * A real browser for the tests: Chromium, or WebKit with BROWSER=webkit. In the folder of Calc,
  * `npx playwright-core install chromium-headless-shell` brings the first.
  */
 import assert from 'node:assert/strict';
@@ -31,7 +31,7 @@ export async function outside(t: TestContext) {
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen };
 }
 
-/** What a page alone does in this browser, without Calque. */
+/** What a page alone does in this browser, without Calc. */
 export async function alone(html: string): Promise<void> {
   const page = await browser.newPage();
   await page.setContent(html);

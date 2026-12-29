@@ -22,7 +22,7 @@ export async function serve(handler: Handler): Promise<Listening> {
     handler(req, res, new URL(`http://${host}${req.url}`)).catch((err: unknown) => {
       const known = err instanceof Refusal;
       if (!known && codeOf(err) !== 'ENOENT') console.error(err);
-      const message = known ? err.message : 'something went wrong in Calque';
+      const message = known ? err.message : 'something went wrong in Calc';
       if (res.headersSent) res.destroy();
       else end(res, known ? err.status : 500, message);
     });

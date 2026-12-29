@@ -179,12 +179,12 @@ async function anyScript(design: string, things: Thing[]): Promise<boolean> {
 function watchFolder(design: string, tell: () => void): () => void {
   let timer: NodeJS.Timeout | undefined;
   const watcher = watch(design, { recursive: true }, (_event, name) => {
-    if (name?.startsWith('.calque')) return;
+    if (name?.startsWith('.calc')) return;
     clearTimeout(timer);
     timer = setTimeout(tell, DEBOUNCE_MS);
   });
   // The canvas still asks when its window is looked at again.
-  watcher.on('error', (err) => console.error('calque: watching stopped:', err));
+  watcher.on('error', (err) => console.error('calc: watching stopped:', err));
   return () => {
     clearTimeout(timer);
     watcher.close();

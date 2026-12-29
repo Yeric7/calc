@@ -16,7 +16,7 @@ import {
 import { basename, dirname, join } from 'node:path';
 import { codeOf, Refusal } from './refusal.ts';
 
-/** The largest file Calque reads. */
+/** The largest file Calc reads. */
 const MAX_BYTES = 64 * 1024 * 1024;
 
 /** What is at a path, a link not followed; null when there is nothing. */
@@ -60,7 +60,7 @@ export const versionOf = (data: Uint8Array): string =>
 const hidden = (path: string, what: string) =>
   join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.${what}`);
 
-/** Write a file only Calque writes, in one step. Whatever has the name is replaced, not followed. */
+/** Write a file only Calc writes, in one step. Whatever has the name is replaced, not followed. */
 export async function writeOwn(path: string, data: string | Uint8Array, mode = 0o644) {
   const fresh = hidden(path, 'new');
   try {
@@ -98,7 +98,7 @@ export async function swap(
   try {
     const mode = (await infoOf(path))?.mode;
     await writeFile(fresh, data, { flag: 'wx', mode: 0o644 });
-    // Who may read it is not Calque's to change.
+    // Who may read it is not Calc's to change.
     if (mode) await chmod(fresh, mode & 0o777);
     if (expect === null) return await giveName(fresh, path);
     if (!(await takeAway(path, old, expect))) return false;
@@ -152,7 +152,7 @@ const LOCK_WAIT_MS = 15_000;
 /** Held for milliseconds, or for the seconds a start takes: older than this, its holder is gone. */
 const LOCK_STALE_MS = 30_000;
 
-/** Run `work` while no other Calque process does something under the same lock. */
+/** Run `work` while no other Calc process does something under the same lock. */
 export async function withLock<T>(
   dir: string,
   work: () => Promise<T>,
@@ -167,8 +167,8 @@ export async function withLock<T>(
     } catch (err) {
       if (codeOf(err) !== 'EEXIST') throw err;
     }
-    // One that cannot be taken away, because something lies in it, is not Calque's.
-    if (Date.now() > end) throw new Refusal(`busy: if no Calque runs, remove ${lock}`, 503);
+    // One that cannot be taken away, because something lies in it, is not Calc's.
+    if (Date.now() > end) throw new Refusal(`busy: if no Calc runs, remove ${lock}`, 503);
     const info = await infoOf(lock);
     if (info && Date.now() - info.mtimeMs > LOCK_STALE_MS) await rmdir(lock).catch(() => undefined);
     await new Promise((r) => setTimeout(r, 15));

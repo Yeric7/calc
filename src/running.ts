@@ -51,7 +51,7 @@ export async function start(design: string): Promise<string> {
     const logFile = join(home, 'canvas.log');
     const log = openSync(logFile, 'w', 0o600);
     const child = spawn(process.execPath, [CLI, 'serve'], {
-      env: { ...process.env, CALQUE_DIR: design },
+      env: { ...process.env, CALC_DIR: design },
       detached: true,
       stdio: ['ignore', log, log],
     });
