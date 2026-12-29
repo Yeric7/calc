@@ -188,7 +188,17 @@ test('a page from elsewhere tells no server that it was opened', () => {
     assert.ok(!/<link[^>]*(preconnect|prefetch|&#)/i.test(left), left);
     assert.ok(!/[^-]srcdoc/.test(left), left);
   }
+  for (const link of [
+    '<a target=_blank href=//evil.example>',
+    '<a href=//evil.example TARGET = "_Blank">',
+    "<area a='b'target='&#95;blank'>",
+    '<base/target=" _blank">',
+    '<a target="a\n<">',
+  ]) {
+    assert.match(withoutHints(link), /data-target/, link);
+  }
   for (const usual of [
+    '<a target="_top" data-target=_blank href="?target=_blank">our target = 5 of them</a>',
     '<!doctype html><link rel="stylesheet" href="a.css"><p>preconnect</p>',
     "<link href='https://fonts.googleapis.com/css2?family=A&family=B' rel='stylesheet'/>",
     '<link rel=icon href=a.svg><linked>',
@@ -196,9 +206,22 @@ test('a page from elsewhere tells no server that it was opened', () => {
   ]) {
     assert.equal(withoutHints(usual), usual);
   }
+});
+
+test('no page takes long to clean, however it is made', () => {
   const begun = performance.now();
-  for (const part of ['<link a a a ', '<link a="', '<link a=\'"'])
-    withoutHints(part.repeat(80_000));
+  for (const part of [
+    '<link a a a ',
+    '<link a="',
+    `<link a='"`,
+    '<link b=',
+    '<link/b=',
+    ' a="<link "',
+    'a="\' <link b=" ',
+    ' target=',
+  ]) {
+    withoutHints(`<link${part.repeat(80_000)}`);
+  }
   assert.ok(performance.now() - begun < 1000, 'a page made to be slow is not');
 });
 

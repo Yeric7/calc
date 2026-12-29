@@ -82,26 +82,62 @@ export const hasScript = (html: string): boolean =>
   /<script\b|<[^<>]+\son[a-z]+\s*=|javascript:/i.test(html);
 
 const LINK = /<link(?=[\t\n\f\r />])/gi;
-/** One attribute as a browser reads it: name, then the value in double, single or no quotes. */
+/**
+ * One attribute as a browser reads it: name, then the value in double, single or no quotes. Never a
+ * `<` in a name or a bare value: nobody writes that on purpose, and it may be the next tag.
+ */
 const ATTRIBUTE =
-  /[\t\n\f\r /]*([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >"'][^\t\n\f\r >]*)))?/y;
+  /[\t\n\f\r /]*([^\t\n\f\r />=<][^\t\n\f\r />=<]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >"'<][^\t\n\f\r ><]*)))?/y;
 const TAG_END = /[\t\n\f\r /]*>/y;
 /** What a page needs links for. Not preconnect, and nothing written with a character reference. */
 const USEFUL = /^\s*(?:(?:stylesheet|alternate|icon|shortcut|apple-touch-icon)(?:\s+|$))+$/i;
 
-function isUseful(tag: string): boolean {
-  let rel: string | undefined;
-  for (let at = '<link'.length; ; at = ATTRIBUTE.lastIndex) {
-    TAG_END.lastIndex = at;
-    if (TAG_END.test(tag)) return rel !== undefined && USEFUL.test(rel);
-    ATTRIBUTE.lastIndex = at;
-    const [, name, ...values] = ATTRIBUTE.exec(tag) ?? [];
-    // No such name is written on purpose, and to stop at the next tag keeps this quick.
-    if (!name || /[<=]/.test(name)) return false;
-    // The first one counts.
-    if (name.toLowerCase() === 'rel') rel ??= values.find((v) => v !== undefined) ?? '';
-  }
+type Rel = string | undefined;
+/** One step through a tag: an attribute; undefined at its end, null when it is no proper tag. */
+function stepAt(html: string, at: number): { rel: Rel; next: number } | undefined | null {
+  TAG_END.lastIndex = ATTRIBUTE.lastIndex = at;
+  if (TAG_END.test(html)) return undefined;
+  const [, name, ...values] = ATTRIBUTE.exec(html) ?? [];
+  if (!name) return null;
+  const value = values.find((v) => v !== undefined) ?? '';
+  return { rel: name.toLowerCase() === 'rel' ? value : undefined, next: ATTRIBUTE.lastIndex };
 }
+
+/**
+ * Reads a page's link tags: whether the one whose attributes begin at a place is a useful one.
+ * What follows a place is the same for every tag that is read through it, so it is read once: a
+ * page of links that all run on to its end would take a minute otherwise.
+ */
+function linkReader(html: string): (from: number) => boolean {
+  /** The first rel from this place on, or null when it is no proper tag. */
+  const known = new Map<number, Rel | null>();
+  return (from) => {
+    const read: { at: number; rel: Rel }[] = [];
+    let at = from;
+    while (!known.has(at)) {
+      const step = stepAt(html, at);
+      if (!step) known.set(at, step);
+      else {
+        read.push({ at, rel: step.rel });
+        at = step.next;
+      }
+    }
+    let first = known.get(at);
+    for (const { at, rel } of read.reverse()) {
+      // The first one counts.
+      if (first !== null) first = rel ?? first;
+      known.set(at, first);
+    }
+    return USEFUL.test(first ?? '');
+  };
+}
+
+/**
+ * A target that is `_blank`, or may be: anything but a plain other name. WebKit connects to where
+ * such a link leads as soon as the mouse goes down on it, though no window may open.
+ */
+const BLANK =
+  /(?<=[\t\n\f\r /"'])target(?=[\t\n\f\r ]*=)(?![\t\n\f\r ]*=[\t\n\f\r ]*(?:"(?!_blank)[\w-]*"|'(?!_blank)[\w-]*'|(?!_blank)[\w-]+[\t\n\f\r >]))/gi;
 
 /**
  * A page without `<link rel=preconnect>` and the like, and without pages written inside it. Not
@@ -112,9 +148,11 @@ function isUseful(tag: string): boolean {
  * as every browser does. A meta tag may stand wherever a link may, and does nothing with a rel.
  */
 export function withoutHints(html: string): string {
+  const isUseful = linkReader(html);
   return html
-    .replace(LINK, (tag, at: number) => (isUseful(html.slice(at)) ? tag : '<meta'))
-    .replace(/srcdoc(?=[\t\n\f\r ]*=)/gi, 'data-srcdoc');
+    .replace(LINK, (tag, at: number) => (isUseful(at + tag.length) ? tag : '<meta'))
+    .replace(/srcdoc(?=[\t\n\f\r ]*=)/gi, 'data-srcdoc')
+    .replace(BLANK, 'data-target');
 }
 
 export type PageServer = Listening & {

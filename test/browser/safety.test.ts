@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { add, calque, foreign, project } from '../helpers.ts';
-import { alone, open, outside, rest, wordsIn } from './helpers.ts';
+import { alone, boxOf, open, outside, rest, wordsIn } from './helpers.ts';
 
 /** Everything a page's script could try, to reach somebody else or the canvas. */
 const attack = (evil: string, app: string) => `<!doctype html><title>x</title><body>
@@ -109,6 +109,28 @@ test('a page with its scripts off does not even connect to anybody', async (t) =
   }
   await rest(page, 1500);
   assert.deepEqual(evil.seen, []);
+});
+
+test('a click on a link in a page with its scripts off does not connect either', async (t) => {
+  const evil = await outside(t);
+  const all = 'style="position:fixed;inset:0;width:100%;height:100%;border:0"';
+  const design = await foreign({
+    'screens/a/index.html': `<!doctype html><a target="_blank" href="${evil.url}" ${all}>out</a>`,
+    // Without scripts at all, Calque's own neither.
+    'screens/b/index.html': `<!doctype html><p>framed</p><iframe sandbox src="../a/" ${all}></iframe>`,
+  });
+  const { page } = await open(t, design);
+  for (const [path, words] of Object.entries({ 'screens/a': 'out', 'screens/b': 'framed' })) {
+    await wordsIn(page, path).getByText(words).waitFor();
+    const { x, y, width, height } = await boxOf(page, path);
+    await page.mouse.dblclick(x + width / 2, y + height / 2);
+    await page.getByText('Esc to leave').waitFor();
+    await rest(page);
+    await page.mouse.click(600, 400);
+    await rest(page);
+    assert.deepEqual(evil.seen, [], path);
+    await page.reload();
+  }
 });
 
 test('when the person allows them, they run', async (t) => {
