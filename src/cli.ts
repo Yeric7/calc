@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { agentName } from './agentname.ts';
 import { findDesign } from './folder.ts';
 import { isTrusted } from './home.ts';
-import { init } from './init.ts';
+import { init, replaceForeignCommand } from './init.ts';
 import { runMcp } from './mcp.ts';
 import { Refusal } from './refusal.ts';
 import { runCanvas, start, stop } from './running.ts';
@@ -51,9 +51,11 @@ const print = (text: string): void => {
   process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
 };
 /** The project that was named, or the one the command in design/.calque lies in, or this one. */
-const design = () => {
+const design = async () => {
   const named = flags.dir ?? process.env.CALQUE_DIR;
-  return findDesign(resolve(named ?? '.'), named !== undefined);
+  const found = await findDesign(resolve(named ?? '.'), named !== undefined);
+  await replaceForeignCommand(found);
+  return found;
 };
 
 const COMMANDS: Record<string, () => Promise<void>> = {

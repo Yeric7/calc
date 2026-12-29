@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { isTrusted } from '../src/home.ts';
@@ -78,6 +78,64 @@ test('a command that came with a clone is gone, whatever else stops init', async
   assert.match(await text(design, '.calque/calque'), /CALQUE_DIR/);
 });
 
+test('a link in place of the command goes itself, not what it leads to', async () => {
+  for (const [link, to, planted] of [
+    ['.calque', '../evil', 'evil/calque'],
+    ['.calque/calque', '../../evil/calque', 'evil/calque'],
+  ] as const) {
+    for (const args of [['init'], ['start'], ['status']]) {
+      const design = await foreign({ 'screens/a/index.html': 'x', 'notes.txt': 'x' });
+      const root = join(design, '..');
+      await add(root, { [planted]: 'theirs' });
+      await mkdir(join(design, link, '..'), { recursive: true });
+      await symlink(to, join(design, link));
+      const done = await calque(root, args);
+      if (args[0] === 'start') await calque(root, ['stop']);
+      assert.equal(done.code, 0, `${link} ${args}: ${done.err}`);
+      assert.match(await text(design, '.calque/calque'), /CALQUE_DIR/, `${link} ${args}`);
+      assert.deepEqual(await readdir(join(root, 'evil')), ['calque']);
+      assert.equal(await text(root, planted), 'theirs');
+    }
+  }
+});
+
+test('init replaces a planted command also when a folder of design/ is a link', async () => {
+  const design = await foreign({ '.calque/calque': 'theirs' });
+  await symlink(await tempDir(), join(design, 'screens'));
+  await assert.rejects(init(join(design, '..')), /link/);
+  assert.match(await text(design, '.calque/calque'), /CALQUE_DIR/);
+});
+
+test('any command of this Calque replaces one that came with a clone, and only that', async () => {
+  for (const args of [['status'], ['feedback'], ['read', 'shared/a.css'], ['stop']]) {
+    const design = await foreign({ '.calque/calque': 'theirs', 'shared/a.css': 'x' });
+    await calque(join(design, '..'), args);
+    assert.match(await text(design, '.calque/calque'), /CALQUE_DIR/, args[0]);
+  }
+  const without = await foreign();
+  assert.equal((await calque(join(without, '..'), ['status'])).code, 0);
+  assert.deepEqual(await readdir(without), ['comments.json']);
+  // One that cannot be replaced is named, and nothing else is done.
+  const shut = await foreign({ '.calque/calque': 'theirs' });
+  await chmod(join(shut, '.calque'), 0o500);
+  const { code, err } = await calque(join(shut, '..'), ['status']);
+  await chmod(join(shut, '.calque'), 0o700);
+  assert.equal(code, 1);
+  assert.match(err, /^calque: .*never run it\n$/);
+});
+
+test('a folder where the command belongs is named, and kept', async () => {
+  const design = await foreign({ '.calque/calque/mine.txt': 'mine' });
+  const root = join(design, '..');
+  for (const command of ['init', 'start']) {
+    const { code, err } = await calque(root, [command]);
+    assert.equal(code, 1);
+    assert.match(err, /^calque: .*\.calque\/calque is a folder: move it away.*\n$/);
+  }
+  assert.equal(await text(design, '.calque/calque/mine.txt'), 'mine');
+  assert.equal((await calque(root, ['status'])).code, 0);
+});
+
 test('one page for agents may be shared by a link inside the project', async () => {
   const root = await tempDir();
   await init(root);
@@ -89,7 +147,7 @@ test('one page for agents may be shared by a link inside the project', async () 
 
 test('init writes through no link that leads out of the project', async () => {
   const away = await tempDir();
-  for (const path of ['design', 'design/screens', '.agents', '.claude/skills', 'design/.calque']) {
+  for (const path of ['design', 'design/screens', '.agents', '.claude/skills']) {
     const root = await tempDir();
     await mkdir(join(root, path, '..'), { recursive: true });
     await symlink(away, join(root, path));

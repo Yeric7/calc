@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { readComments } from '../src/comments.ts';
-import { CLI, project, tempDir } from './helpers.ts';
+import { CLI, foreign, project, tempDir } from './helpers.ts';
 
 /** A real client that starts the built server, as an agent's program does. */
 async function connect(t: TestContext, cwd: string, name = 'claude-code') {
@@ -74,6 +74,13 @@ test('an agent writes a page, the person comments on the canvas, the agent hears
   assert.equal(heard?.done, true);
   assert.equal(heard?.replies[0]?.by, 'Claude Code');
   assert.equal((await call('feedback')).text, 'No open comments.');
+});
+
+test('a tool replaces a command that came with a clone', async (t) => {
+  const design = await foreign({ '.calque/calque': 'theirs' });
+  const call = await connect(t, dirname(design));
+  assert.equal((await call('status')).isError, false);
+  assert.match(await readFile(join(design, '.calque/calque'), 'utf8'), /CALQUE_DIR/);
 });
 
 test('write names the version that was read, and is refused when the person saved since', async (t) => {

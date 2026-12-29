@@ -1,5 +1,5 @@
 /** `calque init`: an empty canvas in a project, a page for agents, and a pointer to it. */
-import { mkdir, readFile, realpath } from 'node:fs/promises';
+import { mkdir, readFile, realpath, unlink } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EMPTY } from './comments.ts';
@@ -36,13 +36,15 @@ export async function init(folder: string): Promise<Made> {
   const design = join(project, 'design');
   const out: Made = { design, made: [], kept: [], foreign: [] };
 
-  for (const dir of ['', 'screens', 'drawings', 'shared']) {
+  await inside(project, design);
+  await mkdir(design, { recursive: true });
+  // First of all: one that came with a clone must not be there when something below fails.
+  await writeCommand(design);
+  for (const dir of ['screens', 'drawings', 'shared']) {
     await inside(project, join(design, dir));
     await mkdir(join(design, dir), { recursive: true });
   }
   await put(out, project, join(design, COMMENTS), EMPTY);
-  // First of all: one that came with a clone must not be there when something below fails.
-  await writeCommand(design);
   // A shell may be closed off from the home folder: then the canvas asks the person.
   if (isNew) await trust(design).catch(() => undefined);
 
@@ -99,9 +101,34 @@ async function point(out: Made, project: string, name: string): Promise<void> {
 
 /** `design/.calque/calque`: this very command, for shells that do not have it. Not for git. */
 export async function writeCommand(design: string): Promise<void> {
+  const own = join(design, '.calque');
+  // The link itself goes, never what it leads to.
+  if ((await infoOf(own))?.isSymbolicLink()) await unlink(own);
+  const path = join(await ownDir(design), 'calque');
+  if ((await infoOf(path))?.isDirectory()) {
+    throw new Refusal(`${path} is a folder: move it away, Calque's own command belongs there`, 409);
+  }
+  await writeOwn(path, commandText(), 0o755);
+}
+
+function commandText(): string {
   const quoted = [process.execPath, CLI].map((s) => `'${s.replaceAll("'", `'\\''`)}'`).join(' ');
   // It is about the project it lies in, wherever it is called from.
   const here = 'CALQUE_DIR=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd -P)';
-  const text = `#!/bin/sh\n${here} exec ${quoted} "$@"\n`;
-  await writeOwn(join(await ownDir(design), 'calque'), text, 0o755);
+  return `#!/bin/sh\n${here} exec ${quoted} "$@"\n`;
+}
+
+/** Put Calque's own command where another one lies, which may have come with a clone. */
+export async function replaceForeignCommand(design: string): Promise<void> {
+  const path = join(design, '.calque', 'calque');
+  if (!(await infoOf(join(design, '.calque')))?.isSymbolicLink()) {
+    const info = await infoOf(path);
+    // Nothing there that could be run.
+    if (!info || info.isDirectory()) return;
+    const text = info.isFile() ? await readPlain(path).catch(() => null) : null;
+    if (text?.equals(Buffer.from(commandText()))) return;
+  }
+  await writeCommand(design).catch(() => {
+    throw new Refusal(`${path} is not this Calque's own and cannot be replaced: never run it`, 409);
+  });
 }
