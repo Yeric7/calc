@@ -194,11 +194,14 @@ test('a page from elsewhere tells no server that it was opened', () => {
     "<area a='b'target='&#95;blank'>",
     '<base/target=" _blank">',
     '<a target="a\n<">',
+    '<a target=_&#98;lank>',
+    '<a target=x&amp>',
   ]) {
     assert.match(withoutHints(link), /data-target/, link);
   }
   for (const usual of [
     '<a target="_top" data-target=_blank href="?target=_blank">our target = 5 of them</a>',
+    '<p>Our target = 100% by June, target: 3</p><a target="main.frame" href="a?b&c">',
     '<!doctype html><link rel="stylesheet" href="a.css"><p>preconnect</p>',
     "<link href='https://fonts.googleapis.com/css2?family=A&family=B' rel='stylesheet'/>",
     '<link rel=icon href=a.svg><linked>',
@@ -222,6 +225,10 @@ test('no page takes long to clean, however it is made', () => {
   ]) {
     withoutHints(`<link${part.repeat(80_000)}`);
   }
+  // Many links that share one long rel, one with millions of attributes.
+  const shared = `<link a=x' b="<link a=x" b='`.repeat(9000);
+  withoutHints(`${shared}' rel="${'icon '.repeat(50_000)}x">`);
+  withoutHints(`<link${' a'.repeat(20_000_000)}>`);
   assert.ok(performance.now() - begun < 1000, 'a page made to be slow is not');
 });
 
