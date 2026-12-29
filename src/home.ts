@@ -1,5 +1,5 @@
 /**
- * What Calque keeps about a design folder outside of it, in ~/.config/calque: whether its pages
+ * What Calque keeps about a design folder outside of it, in ~/.config/calque-canvas: whether its pages
  * may run scripts, and where its canvas runs. A folder that came from someone else can hold
  * anything, so nothing in it can vouch for itself or say where a token goes.
  */
@@ -14,7 +14,7 @@ export async function homeOf(design: string): Promise<string> {
   const real = await realpath(design);
   const { ino, birthtimeMs } = await stat(real);
   const key = createHash('sha256').update(`${real}\0${ino}\0${birthtimeMs}`).digest('hex');
-  const home = process.env.CALQUE_HOME || join(homedir(), '.config', 'calque');
+  const home = process.env.CALQUE_HOME || join(homedir(), '.config', 'calque-canvas');
   return join(home, 'folders', key);
 }
 
