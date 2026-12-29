@@ -38,14 +38,23 @@ echo '<!doctype html><h1>Hello</h1>' > design/screens/hello/index.html
 
 To see a canvas with something on it first: `node dist/cli.js open --dir example`, in the folder of Calque.
 
-On the canvas, drag or scroll to move, and hold `⌘` or `Ctrl` while you scroll to zoom. Press `C` and click on anything to comment. Double-click a page to use it, `Esc` to leave it. `design/.calque/calque stop` ends it; left alone, it ends by itself after half a day.
+On the canvas:
+
+- Drag, scroll or use the arrows to move. Hold `⌘` or `Ctrl` and scroll to zoom, or press `+` and `-`. `1` shows everything, `0` the real size. Click a page's name to go to it.
+- Press `C` and click on anything to comment.
+- Double-click a page to use it, `Esc` to leave it.
+
+`design/.calque/calque stop` ends it; left alone, it ends by itself after half a day. Started again it has a new address.
+
+A project that you cloned with a `design/` in it lacks the command, which is not in git. Run `init` there once: it makes what is missing.
 
 ### Pictures for agents
 
 With `look`, an agent sees a page as it really is. That needs a browser of its own, once:
 
 ```sh
-npx playwright-core install chromium-headless-shell   # in the folder of Calque
+cd /path/to/calque-canvas
+npx playwright-core install chromium-headless-shell
 ```
 
 ## Connect your agent
@@ -75,7 +84,7 @@ Without `--dir`, Calque takes the project the client starts it in.
 
 ## The tools
 
-On the command line `calque status`, over MCP `calque_status`, and so on.
+On the command line `design/.calque/calque status`, over MCP `calque_status`, and so on. `design/.calque/calque help` says what each one takes.
 
 | Tool | What it does |
 |---|---|
