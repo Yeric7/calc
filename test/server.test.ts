@@ -180,7 +180,7 @@ test('a page from elsewhere tells no server that it was opened', () => {
     '<noscript><LINK\nhref=//evil.example rel=preconnect></noscript>',
     '<link rel=preconnect rel=stylesheet href=//evil.example>',
     '<link a=">" rel=\'stylesheet preconnect\' href=//evil.example>',
-    `<link a="${' '.repeat(3000)}" rel=preconnect href=//evil.example>`,
+    `<link a=" rel=stylesheet > ${' '.repeat(3000)}" rel=preconnect href=//evil.example>`,
     '<link rel=preconnect href=//evil.example',
   ]) {
     // Neither as the whole page nor from any place in it, however the rest of it is read.
@@ -192,9 +192,14 @@ test('a page from elsewhere tells no server that it was opened', () => {
     '<!doctype html><link rel="stylesheet" href="a.css"><p>preconnect</p>',
     "<link href='https://fonts.googleapis.com/css2?family=A&family=B' rel='stylesheet'/>",
     '<link rel=icon href=a.svg><linked>',
+    `<link rel="stylesheet" href="data:text/css;base64,${'QUJD'.repeat(2000)}">`,
   ]) {
     assert.equal(withoutHints(usual), usual);
   }
+  const begun = performance.now();
+  for (const part of ['<link a a a ', '<link a="', '<link a=\'"'])
+    withoutHints(part.repeat(80_000));
+  assert.ok(performance.now() - begun < 1000, 'a page made to be slow is not');
 });
 
 test('a comment made on the canvas is kept, answered and deleted', async (t) => {

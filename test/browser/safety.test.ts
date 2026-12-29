@@ -90,6 +90,8 @@ test('a page with its scripts off does not even connect to anybody', async (t) =
     'screens/c/index.html': `<!doctype html><p title='shadowrootmode="'>freed</p><b title="'>${link}">x</b>`,
     'screens/d/index.html': '<!doctype html><p>framed</p><iframe sandbox src="../e/"></iframe>',
     'screens/e/index.html': `<!doctype html><p>noscript</p><noscript>${link}</noscript>`,
+    'screens/g/index.html': `<!doctype html><p>long</p>
+      <link a=" rel=stylesheet > ${' '.repeat(3000)}" rel=preconnect href="${evil.url}">`,
     'screens/f/index.html':
       '<!doctype html><p>drawing</p><iframe src="../../drawings/a.svg"></iframe>',
     'drawings/a.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9">
@@ -101,6 +103,7 @@ test('a page with its scripts off does not even connect to anybody', async (t) =
     b: 'select',
     d: 'framed',
     f: 'drawing',
+    g: 'long',
   })) {
     await wordsIn(page, `screens/${name}`).getByText(words).first().waitFor();
   }

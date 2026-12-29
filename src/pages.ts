@@ -86,7 +86,6 @@ const LINK = /<link(?=[\t\n\f\r />])/gi;
 const ATTRIBUTE =
   /[\t\n\f\r /]*([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >"'][^\t\n\f\r >]*)))?/y;
 const TAG_END = /[\t\n\f\r /]*>/y;
-const MAX_TAG = 2000;
 /** What a page needs links for. Not preconnect, and nothing written with a character reference. */
 const USEFUL = /^\s*(?:(?:stylesheet|alternate|icon|shortcut|apple-touch-icon)(?:\s+|$))+$/i;
 
@@ -97,7 +96,8 @@ function isUseful(tag: string): boolean {
     if (TAG_END.test(tag)) return rel !== undefined && USEFUL.test(rel);
     ATTRIBUTE.lastIndex = at;
     const [, name, ...values] = ATTRIBUTE.exec(tag) ?? [];
-    if (!name) return false;
+    // No such name is written on purpose, and to stop at the next tag keeps this quick.
+    if (!name || /[<=]/.test(name)) return false;
     // The first one counts.
     if (name.toLowerCase() === 'rel') rel ??= values.find((v) => v !== undefined) ?? '';
   }
@@ -113,7 +113,7 @@ function isUseful(tag: string): boolean {
  */
 export function withoutHints(html: string): string {
   return html
-    .replace(LINK, (tag, at: number) => (isUseful(html.slice(at, at + MAX_TAG)) ? tag : '<meta'))
+    .replace(LINK, (tag, at: number) => (isUseful(html.slice(at)) ? tag : '<meta'))
     .replace(/srcdoc(?=[\t\n\f\r ]*=)/gi, 'data-srcdoc');
 }
 
