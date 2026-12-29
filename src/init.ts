@@ -1,0 +1,98 @@
+/** `calque init`: an empty canvas in a project, a page for agents, and a pointer to it. */
+import { mkdir, readdir, readFile, realpath } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EMPTY } from './comments.ts';
+import { infoOf, readIfAny, swap, versionOf, writeNew, writeOwn } from './files.ts';
+import { COMMENTS, ownDir } from './folder.ts';
+import { trust } from './home.ts';
+import { codeOf, Refusal } from './refusal.ts';
+
+const SKILL = new URL('../skill/SKILL.md', import.meta.url);
+const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
+/** Where agents look for what a project teaches them: Claude Code, and the others. */
+const SKILL_HOMES = ['.claude/skills/calque', '.agents/skills/calque'];
+const POINTER = `## Design
+
+\`design/\` is a canvas: pages and drawings put there appear on it. Before you work in it, read \`.agents/skills/calque/SKILL.md\`.
+`;
+
+export type Made = { design: string; made: string[]; kept: string[] };
+
+/** Whatever is there already stays as it is. */
+export async function init(folder: string): Promise<Made> {
+  const root = resolve(folder);
+  await mkdir(root, { recursive: true });
+  const project = await realpath(basename(root) === 'design' ? dirname(root) : root);
+  const design = join(project, 'design');
+  const out: Made = { design, made: [], kept: [] };
+
+  // Nothing there yet: whatever comes into it is made here, so its pages may run scripts.
+  const isNew = await isEmpty(design);
+  for (const dir of ['', 'screens', 'drawings', 'shared']) {
+    await inside(project, join(design, dir));
+    await mkdir(join(design, dir), { recursive: true });
+  }
+  await put(out, project, join(design, COMMENTS), EMPTY);
+  await ownDir(design);
+  // A shell may be closed off from the home folder: then the canvas asks the person.
+  if (isNew) await trust(design).catch(() => undefined);
+
+  const skill = await readFile(SKILL, 'utf8');
+  for (const home of SKILL_HOMES) await put(out, project, join(project, home, 'SKILL.md'), skill);
+  await point(out, project, 'AGENTS.md');
+  // Claude Code finds the page by itself. A CLAUDE.md that is there says it as well.
+  if (await infoOf(join(project, 'CLAUDE.md'))) await point(out, project, 'CLAUDE.md');
+  await writeCommand(design);
+  return out;
+}
+
+async function isEmpty(dir: string): Promise<boolean> {
+  try {
+    return (await readdir(dir)).every((name) => name === '.DS_Store');
+  } catch (err) {
+    if (codeOf(err) === 'ENOENT') return true;
+    throw err;
+  }
+}
+
+/** Refuse a path with a link on the way that leads out of the project, or nowhere. */
+async function inside(project: string, path: string): Promise<void> {
+  let at = project;
+  for (const part of relative(project, path).split(sep)) {
+    at = join(at, part);
+    if (!(await infoOf(at))?.isSymbolicLink()) continue;
+    const real = await realpath(at).catch(() => '');
+    if (!real.startsWith(project + sep)) {
+      throw new Refusal(`${relative(project, at)} is a link that leads out of the project`, 409);
+    }
+  }
+}
+
+async function put(out: Made, project: string, path: string, text: string): Promise<void> {
+  await inside(project, path);
+  await mkdir(dirname(path), { recursive: true });
+  const isMade = await writeNew(path, text);
+  (isMade ? out.made : out.kept).push(relative(project, path));
+}
+
+/** The few lines in the file every agent reads. */
+async function point(out: Made, project: string, name: string): Promise<void> {
+  const path = join(project, name);
+  if ((await infoOf(path))?.isSymbolicLink()) return void out.kept.push(`${name} (a link)`);
+  const now = await readIfAny(path);
+  const text = now?.toString('utf8') ?? '';
+  if (text.includes('skills/calque/SKILL.md')) return void out.kept.push(name);
+  const next = Buffer.from(text.trim() ? `${text.trimEnd()}\n\n${POINTER}` : POINTER);
+  if (!(await swap(path, next, now && versionOf(now)))) {
+    throw new Refusal(`${name} was changed just now: run init again`, 409);
+  }
+  out.made.push(now ? `${name} (a few lines added)` : name);
+}
+
+/** `design/.calque/calque`: this very command, for shells that do not have it. Not for git. */
+export async function writeCommand(design: string): Promise<void> {
+  const quoted = [process.execPath, CLI].map((s) => `'${s.replaceAll("'", `'\\''`)}'`).join(' ');
+  const text = `#!/bin/sh\nexec ${quoted} "$@"\n`;
+  await writeOwn(join(await ownDir(design), 'calque'), text, 0o755);
+}

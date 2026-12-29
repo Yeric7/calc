@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { mkdir, readdir, readFile, symlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { isTrusted } from '../src/home.ts';
+import { init } from '../src/init.ts';
+import { add, calque, foreign, tempDir } from './helpers.ts';
+
+const text = (...path: string[]) => readFile(join(...path), 'utf8');
+
+test('init makes an empty canvas, the page for agents and the pointer to it', async () => {
+  const root = await tempDir();
+  const { design } = await init(root);
+  assert.deepEqual((await readdir(design)).sort(), [
+    '.calque',
+    'comments.json',
+    'drawings',
+    'screens',
+    'shared',
+  ]);
+  for (const home of ['.claude', '.agents']) {
+    assert.match(await text(root, home, 'skills/calque/SKILL.md'), /^---\nname: calque\n/);
+  }
+  assert.match(await text(root, 'AGENTS.md'), /skills\/calque\/SKILL\.md/);
+  assert.equal(await text(design, '.calque/.gitignore'), '*\n');
+  assert.equal(await isTrusted(design), true);
+});
+
+test('init writes over nothing, however often it runs', async () => {
+  const root = await tempDir();
+  const mine = {
+    'AGENTS.md': '# Mine\n',
+    'CLAUDE.md': '# Also mine\n',
+    '.agents/skills/calque/SKILL.md': 'my own words',
+    'design/comments.json': '{"calque":1,"comments":[{"n":1}]}',
+  };
+  await add(root, mine);
+  await init(root);
+  const first = await text(root, 'AGENTS.md');
+  assert.ok(first.startsWith('# Mine\n\n## Design'));
+  await init(root);
+  assert.equal(await text(root, 'AGENTS.md'), first);
+  assert.ok((await text(root, 'CLAUDE.md')).startsWith('# Also mine\n\n## Design'));
+  assert.equal(await text(root, '.agents/skills/calque/SKILL.md'), 'my own words');
+  assert.equal(await text(root, 'design/comments.json'), mine['design/comments.json']);
+});
+
+test('init does not vouch for a folder that was there', async () => {
+  const design = await foreign({ 'screens/a/index.html': '<script>1</script>' });
+  await init(join(design, '..'));
+  assert.equal(await isTrusted(design), false);
+});
+
+test('init writes through no link that leads out of the project', async () => {
+  const away = await tempDir();
+  for (const path of ['design', 'design/screens', '.agents', '.claude/skills', 'design/.calque']) {
+    const root = await tempDir();
+    await mkdir(join(root, path, '..'), { recursive: true });
+    await symlink(away, join(root, path));
+    await assert.rejects(init(root), /link/, path);
+  }
+  const root = await tempDir();
+  await symlink(join(away, 'AGENTS.md'), join(root, 'AGENTS.md'));
+  await init(root);
+  assert.deepEqual(await readdir(away), []);
+});
+
+test('the command it leaves in design/ works, and says what is wrong', async () => {
+  const root = await tempDir();
+  const made = await calque(root, ['init']);
+  assert.equal(made.code, 0, made.err);
+  const written = await calque(root, ['write', 'screens/a/index.html'], '<h1>Hi</h1>');
+  const version = /version (\w+)/.exec(written.out)?.[1] ?? '';
+  assert.match((await calque(root, ['status'])).out, /screens\/a {2}1440x900/);
+  const args = ['write', 'screens/a/index.html', '--version'];
+  assert.equal((await calque(root, [...args, version], '<h1>Ho</h1>')).code, 0);
+  const late = await calque(root, [...args, version], '<h1>Ha</h1>');
+  assert.equal(late.code, 1);
+  assert.match(late.err, /changed since/);
+  assert.match((await calque(root, ['status', '--full'])).err, /calque status/);
+  assert.match((await calque(await tempDir(), ['status'])).err, /calque init/);
+});

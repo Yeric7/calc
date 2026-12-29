@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { agentName } from './agentname.ts';
+import { findDesign } from './folder.ts';
+import { isTrusted } from './home.ts';
+import { init, writeCommand } from './init.ts';
+import { runMcp } from './mcp.ts';
+import { Refusal } from './refusal.ts';
+import { runCanvas, start, stop } from './running.ts';
+import { HELD, TOOLS, type Tool } from './tools.ts';
+
+const USAGE = `calque: a blank canvas for a person and their coding agents
+
+  calque init [<project>]     an empty canvas in design/, and a page for agents
+  calque open                 the canvas, in your browser
+  calque stop                 stop it
+  calque mcp                  the commands below as MCP tools, on stdin and stdout
+
+${TOOLS.map((t) => `  calque ${t.usage}`).join('\n')}
+
+  --dir <project>   another project than the one you are in
+`;
+
+const { values: flags, positionals } = parse();
+const [command = 'help', ...words] = positionals;
+
+function parse() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        dir: { type: 'string' },
+        size: { type: 'string' },
+        full: { type: 'boolean' },
+        wait: { type: 'string' },
+        done: { type: 'boolean' },
+        version: { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
+      },
+    });
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exit(1);
+  }
+}
+
+const print = (text: string): void => {
+  process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
+};
+const design = () => findDesign(resolve(flags.dir ?? '.'), flags.dir !== undefined);
+
+const COMMANDS: Record<string, () => Promise<void>> = {
+  help: async () => print(USAGE),
+  init: async () => {
+    const { design, made, kept } = await init(words[0] ?? flags.dir ?? '.');
+    print(`An empty canvas: ${design}`);
+    if (made.length) print(`Made: ${made.join(', ')}`);
+    if (kept.length) print(`Left as it was: ${kept.join(', ')}`);
+    if (!(await isTrusted(design))) print(HELD);
+    print('Now ask your agent for a page, and run `design/.calque/calque open`.');
+  },
+  open: async () => {
+    const at = await design();
+    // A clone brings none along.
+    await writeCommand(at);
+    const address = await start(at);
+    print(address);
+    const [opener, ...before] = { darwin: ['open'], win32: ['explorer'] }[
+      process.platform as string
+    ] ?? ['xdg-open'];
+    // Without one the address is there to be clicked.
+    spawn(opener as string, [...before, address], { stdio: 'ignore', detached: true })
+      .on('error', () => undefined)
+      .unref();
+  },
+  stop: async () => print((await stop(await design())) ? 'Stopped.' : 'It does not run.'),
+  mcp: async () => {
+    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    await runMcp(design, pkg.version);
+  },
+  // What `start` runs in the background.
+  serve: async () => runCanvas(await design()),
+};
+
+/** Command-line words and flags as a tool's arguments. */
+function argsFor(tool: Tool): Record<string, unknown> {
+  const { dir: _dir, help: _help, ...given } = flags;
+  const args: Record<string, unknown> = { ...given };
+  const names = tool.words ?? [];
+  const wrong = Object.keys(args).find((name) => !(name in tool.properties));
+  if (wrong || (words.length && !names.length)) throw new Refusal(`calque ${tool.usage}`);
+  for (const [i, name] of names.entries()) {
+    const rest = words.slice(i);
+    if (!rest.length) break;
+    if (tool.properties[name]?.type === 'array') args[name] = rest;
+    // The last one takes the rest: a sentence needs no quotes.
+    else args[name] = i === names.length - 1 ? rest.join(' ') : rest[0];
+  }
+  return args;
+}
+
+async function runTool(tool: Tool): Promise<void> {
+  const args = argsFor(tool);
+  if (tool.name === 'write') {
+    if (process.stdin.isTTY) throw new Refusal(`the text comes on stdin: calque ${tool.usage}`);
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    args.content = Buffer.concat(chunks);
+  }
+  const context = { design: await design(), agent: agentName(), hasImages: false };
+  for (const c of await tool.run(context, args)) if (c.type === 'text') print(c.text);
+}
+
+try {
+  const tool = TOOLS.find((t) => t.name === command);
+  const own = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
+  if (flags.help) print(USAGE);
+  else if (own) await own();
+  else if (tool) await runTool(tool);
+  else throw new Refusal(`no command "${command}". \`calque help\` lists them`);
+} catch (err) {
+  console.error(err instanceof Refusal ? `calque: ${err.message}` : err);
+  process.exitCode = 1;
+}
