@@ -4,9 +4,9 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EMPTY } from './comments.ts';
 import { infoOf, readIfAny, readPlain, swap, versionOf, writeNew, writeOwn } from './files.ts';
-import { COMMENTS, ownDir } from './folder.ts';
+import { COMMENTS, isBegun, ownDir } from './folder.ts';
 import { trust } from './home.ts';
-import { Refusal } from './refusal.ts';
+import { codeOf, Refusal } from './refusal.ts';
 
 const SKILL = new URL('../skill/SKILL.md', import.meta.url);
 const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
@@ -30,10 +30,11 @@ export async function init(folder: string): Promise<Made> {
   const root = resolve(folder);
   // Nothing there yet: whatever comes into it is made here, so its pages may run scripts. An empty
   // folder does not count: it may wait for what git brings.
-  const isNew = !(await infoOf(basename(root) === 'design' ? root : join(root, 'design')));
+  const isIt = await isDesign(root);
+  const isNew = !(await infoOf(isIt ? root : join(root, 'design')));
   await mkdir(root, { recursive: true });
-  const project = await realpath(basename(root) === 'design' ? dirname(root) : root);
-  const design = join(project, 'design');
+  const project = await realpath(isIt ? dirname(root) : root);
+  const design = join(project, isIt ? basename(root) : 'design');
   const out: Made = { design, made: [], kept: [], foreign: [] };
 
   await inside(project, design);
@@ -62,6 +63,13 @@ export async function init(folder: string): Promise<Made> {
   return out;
 }
 
+/** Whether the folder is the canvas itself, and not a project that is called design as well. */
+async function isDesign(root: string): Promise<boolean> {
+  if (await isBegun(join(root, 'design'))) return false;
+  const name = basename(root);
+  return name === 'design' || (name.toLowerCase() === 'design' && (await isBegun(root)));
+}
+
 /** Refuse a path with a link on the way that leads out of the project, or nowhere. */
 async function inside(project: string, path: string): Promise<void> {
   let at = project;
@@ -70,7 +78,10 @@ async function inside(project: string, path: string): Promise<void> {
     if (!(await infoOf(at))?.isSymbolicLink()) continue;
     const real = await realpath(at).catch(() => '');
     if (!real.startsWith(project + sep)) {
-      throw new Refusal(`${relative(project, at)} is a link that leads out of the project`, 409);
+      throw new Refusal(
+        `${relative(project, at)} is a link that leads out of the project: run nothing in it`,
+        409,
+      );
     }
   }
 }
@@ -102,13 +113,18 @@ async function point(out: Made, project: string, name: string): Promise<void> {
 /** `design/.calque/calque`: this very command, for shells that do not have it. Not for git. */
 export async function writeCommand(design: string): Promise<void> {
   const own = join(design, '.calque');
-  // The link itself goes, never what it leads to.
-  if ((await infoOf(own))?.isSymbolicLink()) await unlink(own);
-  const path = join(await ownDir(design), 'calque');
-  if ((await infoOf(path))?.isDirectory()) {
+  const path = join(own, 'calque');
+  if ((await infoOf(own))?.isDirectory() && (await infoOf(path))?.isDirectory()) {
     throw new Refusal(`${path} is a folder: move it away, Calque's own command belongs there`, 409);
   }
-  await writeOwn(path, commandText(), 0o755);
+  try {
+    // The link itself goes, never what it leads to. Another Calque may have done it just now.
+    if ((await infoOf(own))?.isSymbolicLink()) await unlink(own).catch(() => undefined);
+    await writeOwn(join(await ownDir(design), 'calque'), commandText(), 0o755);
+  } catch (err) {
+    const why = err instanceof Refusal ? err.message : codeOf(err);
+    throw new Refusal(`cannot write ${path} (${why}). If one is there, never run it`, 409);
+  }
 }
 
 function commandText(): string {
@@ -120,15 +136,13 @@ function commandText(): string {
 
 /** Put Calque's own command where another one lies, which may have come with a clone. */
 export async function replaceForeignCommand(design: string): Promise<void> {
-  const path = join(design, '.calque', 'calque');
   if (!(await infoOf(join(design, '.calque')))?.isSymbolicLink()) {
+    const path = join(design, '.calque', 'calque');
     const info = await infoOf(path);
     // Nothing there that could be run.
     if (!info || info.isDirectory()) return;
     const text = info.isFile() ? await readPlain(path).catch(() => null) : null;
     if (text?.equals(Buffer.from(commandText()))) return;
   }
-  await writeCommand(design).catch(() => {
-    throw new Refusal(`${path} is not this Calque's own and cannot be replaced: never run it`, 409);
-  });
+  await writeCommand(design);
 }

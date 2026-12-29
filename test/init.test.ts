@@ -136,6 +136,77 @@ test('a folder where the command belongs is named, and kept', async () => {
   assert.equal((await calque(root, ['status'])).code, 0);
 });
 
+test('a project that is called design itself keeps no planted command either', async () => {
+  for (const files of [
+    { 'design/.calque/calque': 'theirs', 'design/comments.json': '{"comments":[]}' },
+    { 'design/.calque/calque': 'theirs', 'comments.json': '{"comments":[]}' },
+  ]) {
+    const root = join(await tempDir(), 'design');
+    await add(root, files);
+    const before = await calque(root, ['status']);
+    // Either it is replaced, or nothing is said to be fine.
+    if (!before.code) assert.match(await text(root, 'design/.calque/calque'), /CALQUE_DIR/);
+    const { out } = await calque(root, ['init']);
+    assert.match(out, /run `design\/\.calque\/calque open`/);
+    assert.match(await text(root, 'design/.calque/calque'), /CALQUE_DIR/);
+    const own = join(root, 'design/.calque/calque');
+    assert.ok(execFileSync(own, ['status'], { encoding: 'utf8' }).startsWith(`${root}/design\n`));
+    assert.equal((await calque(root, ['start'])).code, 0);
+    assert.equal((await calque(root, ['stop'])).out, 'Stopped.\n');
+  }
+  // In the folder itself the command is where it says.
+  const root = join(await tempDir(), 'design');
+  assert.match((await calque(join(root, '..'), ['init', 'design'])).out, /`design\/\.calque/);
+  assert.match((await calque(root, ['init'])).out, /`\.calque\/calque open`/);
+});
+
+test('a canvas in a folder called Design is that one, a project called Design is not', async () => {
+  const planted = join(await tempDir(), 'Design');
+  await add(planted, { '.calque/calque': 'theirs' });
+  await init(planted);
+  assert.match(await text(planted, '.calque/calque'), /CALQUE_DIR/);
+  const own = join(planted, '.calque/calque');
+  assert.match(execFileSync(own, ['status'], { encoding: 'utf8' }), /Open comments: 0/);
+  const mine = join(await tempDir(), 'Design');
+  assert.equal((await init(mine)).design, join(mine, 'design'));
+});
+
+test('a planted command that stays is never passed over', async () => {
+  // Without comments, in a project that has a canvas of its own.
+  const outer = await tempDir();
+  await init(outer);
+  await add(outer, { 'clone/design/.calque/calque': 'theirs' });
+  const { code, err } = await calque(join(outer, 'clone'), ['status']);
+  assert.equal(code, 1);
+  assert.match(err, /clone\/design has no comments\.json: `calque init`/);
+  // Where Calque's own cannot be written.
+  const file = await foreign({ '.calque': 'a file' });
+  const shut = await foreign({ '.calque/calque': 'theirs' });
+  await chmod(join(shut, '.calque'), 0o500);
+  for (const design of [file, shut]) {
+    const done = await calque(join(design, '..'), ['init']);
+    assert.match(done.err, /^calque: cannot write .*never run it\n$/);
+  }
+  await chmod(join(shut, '.calque'), 0o700);
+  const round = join(await tempDir(), 'round');
+  await add(round, { '.calque/calque': 'theirs' });
+  await symlink('.', join(round, 'design'));
+  await assert.rejects(init(round), /run nothing in it/);
+});
+
+test('many commands at once replace a linked one, and none complains', async () => {
+  for (let i = 0; i < 4; i++) {
+    const design = await foreign();
+    await add(join(design, '..'), { 'evil/calque': 'theirs' });
+    await symlink('../evil', join(design, '.calque'));
+    const all = Array.from({ length: 8 }, () => calque(join(design, '..'), ['status']));
+    assert.deepEqual(
+      (await Promise.all(all)).filter((r) => r.code).map((r) => r.err),
+      [],
+    );
+  }
+});
+
 test('one page for agents may be shared by a link inside the project', async () => {
   const root = await tempDir();
   await init(root);

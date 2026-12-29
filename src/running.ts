@@ -50,7 +50,8 @@ export async function start(design: string): Promise<string> {
     if (now) return addressOf(now);
     const logFile = join(home, 'canvas.log');
     const log = openSync(logFile, 'w', 0o600);
-    const child = spawn(process.execPath, [CLI, 'serve', '--dir', design], {
+    const child = spawn(process.execPath, [CLI, 'serve'], {
+      env: { ...process.env, CALQUE_DIR: design },
       detached: true,
       stdio: ['ignore', log, log],
     });

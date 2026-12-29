@@ -14,14 +14,30 @@ const MAX_DEPTH = 12;
 /** What an agent may write in one go. */
 const MAX_WRITE = 10 * 1024 * 1024;
 
+/** Whether something of Calque lies in a folder: then it is a canvas, or passes for one. */
+export const isBegun = async (at: string): Promise<boolean> =>
+  !!((await infoOf(join(at, COMMENTS))) ?? (await infoOf(join(at, '.calque'))));
+
+/** The canvas in this very folder, null when it is none. */
+export async function designAt(at: string): Promise<string | null> {
+  // Not every disk tells Design from design.
+  if (basename(at).toLowerCase() !== 'design' || !(await isBegun(at))) return null;
+  if ((await infoOf(at))?.isSymbolicLink()) {
+    throw new Refusal(`${at} is a link: open the folder it leads to, and run nothing in it`);
+  }
+  // Not to be passed over for one further up: a command may lie in it that is not ours.
+  if (!(await infoOf(join(at, COMMENTS)))) {
+    throw new Refusal(`${at} has no ${COMMENTS}: \`calque init\` there makes one`, 404);
+  }
+  return realpath(at);
+}
+
 /** The design folder of a project. `isNamed`: of this very one, else also of one further up. */
 export async function findDesign(from: string, isNamed = false): Promise<string> {
   for (let dir = resolve(from); ; dir = dirname(dir)) {
-    for (const at of [dir, join(dir, 'design')]) {
-      if (basename(at) !== 'design' || !(await infoOf(join(at, COMMENTS)))) continue;
-      if (!(await infoOf(at))?.isSymbolicLink()) return realpath(at);
-      throw new Refusal(`${at} is a link: open the folder it leads to`);
-    }
+    // The one inside first: the project itself may be called design.
+    const found = (await designAt(join(dir, 'design'))) ?? (await designAt(dir));
+    if (found) return found;
     if (isNamed || dirname(dir) === dir) {
       throw new Refusal(
         `no design folder in ${resolve(from)}: \`calque init\` there makes one`,

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { agentName } from './agentname.ts';
-import { findDesign } from './folder.ts';
+import { designAt, findDesign } from './folder.ts';
 import { isTrusted } from './home.ts';
 import { init, replaceForeignCommand } from './init.ts';
 import { runMcp } from './mcp.ts';
@@ -52,8 +52,10 @@ const print = (text: string): void => {
 };
 /** The project that was named, or the one the command in design/.calque lies in, or this one. */
 const design = async () => {
-  const named = flags.dir ?? process.env.CALQUE_DIR;
-  const found = await findDesign(resolve(named ?? '.'), named !== undefined);
+  const { CALQUE_DIR: own } = process.env;
+  const found =
+    (flags.dir === undefined && own && (await designAt(own))) ||
+    (await findDesign(resolve(flags.dir ?? '.'), flags.dir !== undefined));
   await replaceForeignCommand(found);
   return found;
 };
@@ -70,7 +72,8 @@ const COMMANDS: Record<string, () => Promise<void>> = {
       print(foreign.map((path) => `  ${path}`).join('\n'));
     }
     if (!(await isTrusted(design))) print(HELD);
-    print('Now ask your agent for a page, and run `design/.calque/calque open`.');
+    const command = relative('.', join(design, '.calque', 'calque'));
+    print(`Now ask your agent for a page, and run \`${command} open\`.`);
   },
   open: async () => {
     const address = await start(await design());
