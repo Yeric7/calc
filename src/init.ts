@@ -93,6 +93,8 @@ async function point(out: Made, project: string, name: string): Promise<void> {
 /** `design/.calque/calque`: this very command, for shells that do not have it. Not for git. */
 export async function writeCommand(design: string): Promise<void> {
   const quoted = [process.execPath, CLI].map((s) => `'${s.replaceAll("'", `'\\''`)}'`).join(' ');
-  const text = `#!/bin/sh\nexec ${quoted} "$@"\n`;
+  // It is about the project it lies in, wherever it is called from.
+  const here = 'CALQUE_DIR=$(cd "$(dirname "$0")/.." && pwd -P)';
+  const text = `#!/bin/sh\n${here} exec ${quoted} "$@"\n`;
   await writeOwn(join(await ownDir(design), 'calque'), text, 0o755);
 }

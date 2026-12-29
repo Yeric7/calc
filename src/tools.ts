@@ -154,7 +154,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'read',
-    usage: 'read <file>',
+    usage: 'read <file>   (the version on stderr)',
     description: 'A text file of the design folder, with its version. Read before you `write`.',
     properties: { path: string('screens/cart/index.html, drawings/logo.svg, shared/base.css') },
     required: ['path'],

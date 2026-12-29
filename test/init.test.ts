@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -74,9 +75,16 @@ test('the command it leaves in design/ works, and says what is wrong', async () 
   assert.match((await calque(root, ['status'])).out, /screens\/a {2}1440x900/);
   const args = ['write', 'screens/a/index.html', '--version'];
   assert.equal((await calque(root, [...args, version], '<h1>Ho</h1>')).code, 0);
+  const file = await calque(root, ['read', 'screens/a/index.html']);
+  assert.equal(file.out, '<h1>Ho</h1>');
+  assert.match(file.err, /^version \w{16}\n$/);
   const late = await calque(root, [...args, version], '<h1>Ha</h1>');
   assert.equal(late.code, 1);
   assert.match(late.err, /changed since/);
+  // The command that lies in the project is about that project, called from anywhere.
+  const own = join(root, 'design/.calque/calque');
+  const cwd = await tempDir();
+  assert.match(execFileSync(own, ['status'], { cwd, encoding: 'utf8' }), /screens\/a/);
   assert.match((await calque(root, ['status', '--full'])).err, /calque status/);
   assert.match((await calque(await tempDir(), ['status'])).err, /calque init/);
 });

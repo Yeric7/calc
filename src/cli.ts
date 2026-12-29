@@ -50,13 +50,17 @@ function parse() {
 const print = (text: string): void => {
   process.stdout.write(text.endsWith('\n') ? text : `${text}\n`);
 };
-const design = () => findDesign(resolve(flags.dir ?? '.'), flags.dir !== undefined);
+/** The project that was named, or the one the command in design/.calque lies in, or this one. */
+const design = () => {
+  const named = flags.dir ?? process.env.CALQUE_DIR;
+  return findDesign(resolve(named ?? '.'), named !== undefined);
+};
 
 const COMMANDS: Record<string, () => Promise<void>> = {
   help: async () => print(USAGE),
   init: async () => {
     const { design, made, kept } = await init(words[0] ?? flags.dir ?? '.');
-    print(`An empty canvas: ${design}`);
+    print(`The canvas is ready: ${design}`);
     if (made.length) print(`Made: ${made.join(', ')}`);
     if (kept.length) print(`Left as it was: ${kept.join(', ')}`);
     if (!(await isTrusted(design))) print(HELD);
@@ -111,7 +115,15 @@ async function runTool(tool: Tool): Promise<void> {
     args.content = Buffer.concat(chunks);
   }
   const context = { design: await design(), agent: agentName(), hasImages: false };
-  for (const c of await tool.run(context, args)) if (c.type === 'text') print(c.text);
+  const said = await tool.run(context, args);
+  if (tool.name === 'read') {
+    // The file alone goes to stdout, as it is: it may go on into another one.
+    const [version, file] = said.map((c) => (c.type === 'text' ? c.text : ''));
+    console.error(version);
+    process.stdout.write(file ?? '');
+    return;
+  }
+  for (const c of said) if (c.type === 'text') print(c.text);
 }
 
 try {
